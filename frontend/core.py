@@ -3,7 +3,9 @@ frontend/core.py — Estado compartilhado, lógica de negócio e orquestrador do
 Importado por frontend/app.py e por todos os módulos em frontend/routes/.
 """
 from __future__ import annotations
+from src.ad_codes import chave_peca
 from src.constants import etapa_prequali
+from frontend.db_readers.launches import miniatura
 import sys
 import io
 import re
@@ -132,6 +134,8 @@ def static_url(caminho: str) -> str:
 
 
 templates.env.globals["static_url"] = static_url
+templates.env.globals["miniatura"] = miniatura
+templates.env.globals["chave_peca"] = chave_peca
 
 # Cores categóricas de temperatura, compartilhadas entre funil/insights/audiências
 # (antes cada template redeclarava o dict — divergiam com o tempo).

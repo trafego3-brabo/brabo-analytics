@@ -59,6 +59,21 @@ def extract_ad_code(ad_name: str | None, launch_code: str | None = None) -> str:
     match = AD_CODE_RE.search(name)
     return match.group(1).upper() if match else ""
 
+# Anúncio de pré-quali: "ADxxx - PQ - ..." (ou "ADxxx-PQ - ..."). O código pode ser reaproveitado na Captação com outra
+# peça (AD175 do PI-JAN-27), e a miniatura é guardada por código: a da pré-quali fica com a chave "ADxxx-PQ".
+_PQ_RE = re.compile(r"^\W*AD\d+\s*-\s*PQ\b", re.IGNORECASE)
+SUFIXO_PQ = "-PQ"
+
+
+def eh_peca_pq(nome: str | None) -> bool:
+    return bool(_PQ_RE.match(str(nome or "")))
+
+
+def chave_peca(ad_code: str, nome: str | None) -> str:
+    """Chave da imagem do anúncio: "AD175-PQ" para a peça da pré-quali, "AD175" para as demais."""
+    return f"{ad_code}{SUFIXO_PQ}" if ad_code and eh_peca_pq(nome) else ad_code
+
+
 # Variação que o Google gera sozinho a partir de um anúncio existente: ele
 # embrulha o nome original em parênteses e acrescenta o sufixo
 # ("(ADC-TR06 - Todos os cursos acesso vitalicio) auto-generated video ad").

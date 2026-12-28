@@ -27,7 +27,8 @@ from sqlalchemy import text
 
 from logger import get_logger
 from frontend.db import _get_engine
-from frontend.db_readers.launches import read_launch_config
+from src.ad_codes import SUFIXO_PQ, eh_peca_pq
+from frontend.db_readers.launches import read_launch_config, url_peca_meta
 
 logger = get_logger("db")
 
@@ -161,21 +162,33 @@ def _indexar_drive(launch_code: str) -> dict[str, dict]:
     return ads
 
 
+def _codigos(ad_code: str) -> tuple[str, bool]:
+    """"AD175-PQ" → ("AD175", True): a peça da pré-quali; "AD175" → ("AD175", False)."""
+    return ad_code.removesuffix(SUFIXO_PQ), ad_code.endswith(SUFIXO_PQ)
+
+
+def _so_da_peca(itens: list[dict], pq: bool) -> list[dict]:
+    """O Drive guarda juntos os arquivos da pré-quali e da Captação com o mesmo código: separa pelo "PQ" do nome.
+    Se nenhum arquivo é da peça pedida, devolve todos (pré-quali antiga, sem "PQ" no nome)."""
+    return [i for i in itens if eh_peca_pq(i["nome"]) == pq] or itens
+
+
 def _meta(launch_code: str, ad_code: str) -> dict | None:
+    base, pq = _codigos(ad_code)
     with _get_engine().connect() as conn:
         r = conn.execute(
-            text("""SELECT ad_name, (image_data IS NOT NULL) AS tem_img, (thumb_data IS NOT NULL) AS tem_thumb, image_url, thumbnail_url
-                    FROM ad_creatives WHERE platform = 'meta' AND lancamento_codigo = :c AND ad_code = :a
-                    ORDER BY updated_at DESC LIMIT 1"""),
-            {"c": launch_code, "a": ad_code},
+            text("""SELECT ad_name, (image_data IS NOT NULL) AS tem_img, (thumb_data IS NOT NULL) AS tem_thumb, image_url, thumbnail_url, ad_code
+                    FROM ad_creatives WHERE platform = 'meta' AND lancamento_codigo = :c AND ad_code = ANY(:a)
+                    ORDER BY (ad_code = :exato) DESC, updated_at DESC LIMIT 1"""),
+            {"c": launch_code, "a": [base, base + SUFIXO_PQ], "exato": ad_code},
         ).fetchone()
-    if not r:
+    if not r or (pq and not eh_peca_pq(r[0])):   # pediu a pré-quali e só há a peça da Captação
         return None
-    nome, tem_img, tem_thumb, image_url, thumb_url = r
+    nome, tem_img, tem_thumb, image_url, thumb_url, ad_code = r
     if tem_img:
-        src = f"/api/meta-creative/{launch_code}/{ad_code}/image"
+        src = url_peca_meta(launch_code, ad_code, "image", nome)
     elif tem_thumb:
-        src = f"/api/meta-creative/{launch_code}/{ad_code}/thumb"
+        src = url_peca_meta(launch_code, ad_code, "thumb", nome)
     elif image_url or thumb_url:
         src = image_url or thumb_url
     else:
@@ -184,12 +197,13 @@ def _meta(launch_code: str, ad_code: str) -> dict | None:
 
 
 def _youtube(launch_code: str, ad_code: str) -> dict | None:
+    base, pq = _codigos(ad_code)
     with _get_engine().connect() as conn:
         r = conn.execute(
             text("""SELECT ad_name, video_id FROM google_ads_daily
                     WHERE lancamento_codigo = :c AND ad_name ILIKE :p AND video_id IS NOT NULL AND video_id <> ''
-                    ORDER BY date DESC LIMIT 1"""),
-            {"c": launch_code, "p": f"{ad_code}%"},
+                    ORDER BY ((ad_name ~* '^\\W*AD[0-9]+\\s*-\\s*PQ\\y') = :pq) DESC, date DESC LIMIT 1"""),
+            {"c": launch_code, "p": f"{base}%", "pq": pq},
         ).fetchone()
     if not r:
         return None
@@ -211,9 +225,15 @@ def _montar(launch_code: str, ad_code: str, plataforma: str = "") -> dict | None
     nome = None
     fonte = []
 
-    drive = _indexar_drive(launch_code).get(ad_code)
+    base, pq = _codigos(ad_code)
+    drive = _indexar_drive(launch_code).get(base)
     if drive:
+        da_peca = {id(i) for i in _so_da_peca(drive["imagens"] + drive["videos"], pq)}
+        drive = {"nome": drive["nome"], **{t: [i for i in drive[t] if id(i) in da_peca] for t in ("imagens", "videos")}}
         nome = drive["nome"]
+        if eh_peca_pq(nome) != pq:   # o nome do índice veio do arquivo da outra peça
+            nome = next((re.sub(r"\.\w+$", "", i["nome"]).strip() for i in drive["videos"] + drive["imagens"]
+                         if eh_peca_pq(i["nome"]) == pq), nome)
         for v in drive["videos"]:
             itens.append({"kind": "drive_video", "src": f"https://drive.google.com/file/d/{v['id']}/preview", "nome": v["nome"]})
         for i in drive["imagens"]:
@@ -262,9 +282,9 @@ def resolver(launch_code: str, ad_code: str, plataforma: str = "") -> dict | Non
     if res is None:
         with _get_engine().connect() as conn:
             outros = [r[0] for r in conn.execute(
-                text("""SELECT lancamento_codigo FROM ad_creatives WHERE ad_code = :a AND lancamento_codigo <> :ex
+                text("""SELECT lancamento_codigo FROM ad_creatives WHERE ad_code = ANY(:a) AND lancamento_codigo <> :ex
                         GROUP BY 1 ORDER BY MAX(updated_at) DESC LIMIT :n"""),
-                {"a": ad_code, "ex": launch_code, "n": _MAX_LANCAMENTOS_FALLBACK},
+                {"a": [_codigos(ad_code)[0], _codigos(ad_code)[0] + SUFIXO_PQ], "ex": launch_code, "n": _MAX_LANCAMENTOS_FALLBACK},
             ).fetchall()]
         for cod in outros:
             res = _montar(cod, ad_code, plataforma)

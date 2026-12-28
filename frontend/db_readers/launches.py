@@ -8,6 +8,7 @@ função: o ciclo sales → launches → typeform → sales não fecha no topo.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import time
 import json as _json
@@ -19,6 +20,7 @@ from sqlalchemy import text
 from logger import get_logger
 from frontend.db import _get_engine, _get_users_engine
 from frontend.models import Launch
+from src.ad_codes import SUFIXO_PQ, chave_peca
 from src.constants import PRODUCT_BY_PREFIX, LAUNCH_ACCENT, LAUNCH_SHORT, LAUNCH_NAMES
 
 logger = get_logger("db")
@@ -406,6 +408,13 @@ def sync_launch_dates(code: str, config: dict) -> None:
         logger.exception("sync_launch_dates: falha ao sincronizar dim_lancamentos para %s", code)
 
 
+def url_peca_meta(launch_code: str, ad_code: str, tipo: str, ad_name: str | None) -> str:
+    """Endereço da imagem salva em ad_creatives. O navegador a guarda por 7 dias; o `v` sai do nome do anúncio, então
+    muda quando o código passa a ser outra peça e a antiga não fica no cache."""
+    v = hashlib.md5((ad_name or "").encode("utf-8")).hexdigest()[:8]
+    return f"/api/meta-creative/{launch_code}/{ad_code}/{tipo}?v={v}"
+
+
 def get_platform_thumbnails(launch_code: str) -> dict[str, dict]:
     """Thumbnails buscadas direto da API do Meta (tabela ad_creatives).
     Quando os bytes estão persistidos (migration 006), serve pelo endpoint
@@ -425,10 +434,11 @@ def get_platform_thumbnails(launch_code: str) -> dict[str, dict]:
             {"code": launch_code},
         ).fetchall()
     thumbnails: dict[str, dict] = {}
+    so_pq: dict[str, dict] = {}   # código sem peça da Captação: quem procura "ADxxx" recebe a da pré-quali
     for ad_code, ad_name, thumbnail_url, image_url, has_thumb, has_image in rows:
-        thumb = f"/api/meta-creative/{launch_code}/{ad_code}/thumb" if has_thumb else thumbnail_url
+        thumb = url_peca_meta(launch_code, ad_code, "thumb", ad_name) if has_thumb else thumbnail_url
         if has_image:
-            preview = f"/api/meta-creative/{launch_code}/{ad_code}/image"
+            preview = url_peca_meta(launch_code, ad_code, "image", ad_name)
         elif has_thumb and not image_url:
             preview = thumb
         else:
@@ -438,7 +448,14 @@ def get_platform_thumbnails(launch_code: str) -> dict[str, dict]:
             "preview": preview,
             "name": ad_name,
         }
-    return thumbnails
+        if ad_code.endswith(SUFIXO_PQ):
+            so_pq[ad_code.removesuffix(SUFIXO_PQ)] = thumbnails[ad_code]
+    return {**so_pq, **thumbnails}
+
+
+def miniatura(thumbs: dict | None, ad_code: str, nome: str | None) -> dict | None:
+    """Miniatura da peça certa quando o código foi usado na pré-quali e na Captação."""
+    return (thumbs or {}).get(chave_peca(ad_code, nome)) or (thumbs or {}).get(ad_code)
 
 
 def get_drive_thumbnails(launch_code: str, subfolder: str = "captação") -> dict[str, dict]:

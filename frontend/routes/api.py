@@ -302,9 +302,10 @@ def api_meta_creative(launch_code: str, ad_code: str, kind: str):
     with _get_engine().connect() as conn:
         row = conn.execute(
             _text(f"SELECT {col_type}, {col_data} FROM ad_creatives "
-                  "WHERE platform = 'meta' AND lancamento_codigo = :code AND ad_code = :ad_code "
-                  f"AND {col_data} IS NOT NULL"),
-            {"code": launch_code, "ad_code": ad_code},
+                  "WHERE platform = 'meta' AND lancamento_codigo = :code AND ad_code = ANY(:codigos) "
+                  f"AND {col_data} IS NOT NULL ORDER BY (ad_code = :ad_code) DESC LIMIT 1"),
+            # código só da pré-quali fica salvo como "ADxxx-PQ" (src/ad_codes.py::chave_peca)
+            {"code": launch_code, "ad_code": ad_code, "codigos": [ad_code, f"{ad_code}-PQ"]},
         ).fetchone()
     if not row:
         return _Response(status_code=404, content="imagem não encontrada")

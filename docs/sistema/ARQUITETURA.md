@@ -488,6 +488,9 @@ relacionados:
 >
 > **Taxa de comparecimento dos grupos na Captação (2026-12-28)**
 >
+>
+> **Imagem da pré-quali em anúncio da Captação — código ADxxx reaproveitado (2026-12-28)**
+>
 
 <!-- SUMARIO:FIM -->
 
@@ -3184,3 +3187,15 @@ scripts/comparar_etapas.py consulta o calendário operacional e as tabelas diár
 ## Taxa de comparecimento dos grupos na Captação (2026-12-28)
 
 O card "Leads que Entraram nos Grupos" virou "Taxa de Comparecimento dos Grupos" (pedido do Murilo): pessoas dentro dos grupos agora ÷ leads cadastrados no Active, com os dois números e o pico num dia no próprio card. O cálculo fica em `comparecimento_grupos` (`frontend/db_readers/whatsapp_groups.py`) e usa `contar_lancamento`, a mesma contagem da página de grupos. Soma normal e VIP sem descontar quem está nos dois. Sem cadastro, ou com mais gente nos grupos que cadastros (PBC-JAN-27 antes da Captação), a taxa aparece como "–". O resumo de "Grupos de WhatsApp" (normal e VIP) mostra os cadastrados e a taxa de cada bloco. A tabela mais abaixo e o debriefing continuam pelo pico.
+
+## Imagem da pré-quali em anúncio da Captação — código ADxxx reaproveitado (2026-12-28)
+
+**Sintoma.** Na Captação do PI-JAN-27, AD174, AD175 e AD182 apareciam com o nome do anúncio da Captação e a imagem do post de pré-quali que usava o mesmo código. Números e etapas estavam certos.
+
+**Causa.** `ad_creatives` tem uma linha por código e lançamento. `upsert_thumbnails` (`etl/etl_meta_ads.py`) atualizava o nome, mas não baixava a imagem de novo quando o código já tinha uma.
+
+**Regra atual.** A pré-quali é reconhecida pelo nome ("ADxxx - PQ - ...") e a peça dela é salva com a chave `ADxxx-PQ`; a da Captação fica em `ADxxx` (`chave_peca`, `src/ad_codes.py`). As tabelas de pré-quali buscam por `miniatura()`, e o modal filtra os arquivos do Drive e o YouTube pela mesma regra (antes misturava as duas peças). Quem procura `ADxxx` e só existe pré-quali recebe a da pré-quali.
+
+**Troca de imagem.** `acao_da_peca` compara o nome salvo com o novo: se a peça mudou e é da Captação, a imagem é substituída; sem imagem nova, o registro fica como estava e a próxima rodada tenta de novo. O endereço leva `?v=` tirado do nome (`url_peca_meta`), porque o navegador guarda a imagem por 7 dias.
+
+**Limite.** Pré-quali sem "PQ" no nome (PBB-JUN-26, parte do PBB-AGO-26 e a Black) continua com uma peça por código, e vale a da Captação.

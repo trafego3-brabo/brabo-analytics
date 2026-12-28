@@ -16,6 +16,7 @@ import sys
 import argparse
 import json
 import re
+import unicodedata
 import pandas as pd
 from datetime import datetime, timezone
 from pathlib import Path
@@ -30,9 +31,10 @@ from logger import get_logger
 from http_retry import http_get
 from validation import validate_dataframe
 from launch_resolver import resolve_launch_code
-from ad_codes import extract_ad_code
+from ad_codes import chave_peca, extract_ad_code
 from campanha_historico import preparar as preparar_campanhas
 from landing_pages import lp_do_criativo
+from nomenclatura import categorizar_campanha_meta
 
 load_dotenv()
 
@@ -560,6 +562,7 @@ def fetch_all_ads_listing() -> pd.DataFrame:
                 records.append({
                     "ad_id":             r_ad.get("id"),
                     "ad_name":           r_ad.get("name"),
+                    "campaign_name":     campaign_name,
                     "lancamento_codigo": extract_launch_code(campaign_name),
                 })
             url = data.get("paging", {}).get("next")
@@ -663,7 +666,7 @@ def build_thumbnails_df(insights_df: pd.DataFrame, details: dict[str, dict] | No
     if insights_df.empty:
         return pd.DataFrame()
     ad_meta = (
-        insights_df[["ad_id", "ad_name", "lancamento_codigo"]]
+        insights_df[["ad_id", "ad_name", "campaign_name", "lancamento_codigo"]]
         .dropna(subset=["lancamento_codigo"])
         .drop_duplicates(subset=["ad_id"])
     )
@@ -691,8 +694,9 @@ def build_thumbnails_df(insights_df: pd.DataFrame, details: dict[str, dict] | No
         creative = obj.get("creative") or {}
         records.append({
             "platform":           "meta",
-            "ad_code":            row["ad_code"],
+            "ad_code":            chave_peca(row["ad_code"], name),
             "ad_name":            name,
+            "captacao":           categorizar_campanha_meta(row["campaign_name"], row["lancamento_codigo"])[0] == "Captação",
             "lancamento_codigo":  row["lancamento_codigo"],
             "thumbnail_url":      creative.get("thumbnail_url"),
             "image_url":          _creative_image_url(creative),
@@ -725,12 +729,33 @@ def _download_image(url: str | None) -> tuple[bytes, str] | None:
         return None
 
 
+def uma_peca_por_codigo(df: pd.DataFrame) -> pd.DataFrame:
+    """Uma linha por código no lançamento. A peça "ADxxx - PQ" já vem com chave própria (`chave_peca`); quando o nome não
+    traz "PQ" e o código roda nas duas etapas, fica a da Captação, seja qual for a ordem em que a API devolveu."""
+    return (df.sort_values("captacao", kind="stable")
+              .drop_duplicates(subset=["platform", "ad_code", "lancamento_codigo"], keep="last"))
+
+
+def _chave_nome(nome: str | None) -> str:
+    return " ".join(unicodedata.normalize("NFC", nome or "").split()).casefold()
+
+
+def acao_da_peca(nome_salvo: str | None, nome_novo: str | None, captacao: bool) -> str:
+    """O que fazer com a imagem já salva do código:
+      completar — mesma peça (ou código novo): só baixa o que falta;
+      trocar    — a peça agora é outra, da Captação: baixa de novo e substitui;
+      manter    — outra peça, de outra etapa: não mexe na que está salva."""
+    if not nome_salvo or _chave_nome(nome_salvo) == _chave_nome(nome_novo):
+        return "completar"
+    return "trocar" if captacao else "manter"
+
+
 def upsert_thumbnails(df: pd.DataFrame):
     if df.empty:
         logger.info("Nenhum criativo com código AD encontrado para thumbnails.")
         return
     df = df.dropna(subset=["lancamento_codigo"])
-    df = df.drop_duplicates(subset=["platform", "ad_code", "lancamento_codigo"], keep="last")
+    df = uma_peca_por_codigo(df)
     df["updated_at"] = datetime.now(timezone.utc).isoformat()
     df = df.astype(object).where(df.notna(), None)
     engine = get_engine()
@@ -751,6 +776,10 @@ def upsert_thumbnails(df: pd.DataFrame):
                 " WHERE thumb_data IS NOT NULL AND image_data IS NOT NULL"
             )).fetchall()
         }
+        nome_salvo = {
+            (r[0], r[1], r[2]): r[3]
+            for r in conn.execute(text("SELECT platform, ad_code, lancamento_codigo, ad_name FROM ad_creatives")).fetchall()
+        }
 
     upsert_sql = text("""
         INSERT INTO ad_creatives (platform, ad_code, ad_name, lancamento_codigo, thumbnail_url, image_url,
@@ -760,13 +789,26 @@ def upsert_thumbnails(df: pd.DataFrame):
         ON CONFLICT (platform, ad_code, lancamento_codigo)
         DO UPDATE SET ad_name = EXCLUDED.ad_name, thumbnail_url = EXCLUDED.thumbnail_url,
                        image_url = EXCLUDED.image_url, updated_at = EXCLUDED.updated_at,
-                       thumb_data = COALESCE(EXCLUDED.thumb_data, ad_creatives.thumb_data),
-                       thumb_content_type = COALESCE(EXCLUDED.thumb_content_type, ad_creatives.thumb_content_type),
-                       image_data = COALESCE(EXCLUDED.image_data, ad_creatives.image_data),
-                       image_content_type = COALESCE(EXCLUDED.image_content_type, ad_creatives.image_content_type)
+                       thumb_data = CASE WHEN :trocar THEN EXCLUDED.thumb_data
+                                         ELSE COALESCE(EXCLUDED.thumb_data, ad_creatives.thumb_data) END,
+                       thumb_content_type = CASE WHEN :trocar THEN EXCLUDED.thumb_content_type
+                                                 ELSE COALESCE(EXCLUDED.thumb_content_type, ad_creatives.thumb_content_type) END,
+                       image_data = CASE WHEN :trocar THEN EXCLUDED.image_data
+                                         ELSE COALESCE(EXCLUDED.image_data, ad_creatives.image_data) END,
+                       image_content_type = CASE WHEN :trocar THEN EXCLUDED.image_content_type
+                                                 ELSE COALESCE(EXCLUDED.image_content_type, ad_creatives.image_content_type) END
     """)
 
-    records = df.to_dict("records")
+    records = []
+    for rec in df.to_dict("records"):
+        chave = (rec["platform"], rec["ad_code"], rec["lancamento_codigo"])
+        acao = acao_da_peca(nome_salvo.get(chave), rec["ad_name"], rec["captacao"])
+        if acao == "manter":
+            continue
+        rec["trocar"] = acao == "trocar"
+        if rec["trocar"]:
+            have_bytes.discard(chave)
+        records.append(rec)
     baixadas = 0
 
     def _resolver_hashes_da_janela(inicio: int) -> dict[str, str]:
@@ -812,6 +854,8 @@ def upsert_thumbnails(df: pd.DataFrame):
                 rec["image_data"], rec["image_content_type"] = image
             if thumb or image:
                 baixadas += 1
+            elif rec["trocar"]:   # sem a imagem nova, o nome antigo fica: a próxima rodada tenta de novo
+                continue
         batch.append(rec)
         if len(batch) >= 50:
             _flush()

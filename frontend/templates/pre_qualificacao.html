@@ -256,13 +256,13 @@
           </thead>
           <tbody>
             {% for a in meta_ads_preq %}
-            {% set td = drive_thumbnails.get(a.ad_code) if drive_thumbnails else None %}
+            {% set td = miniatura(drive_thumbnails, a.ad_code, a.nome) %}
             <tr class="{{ 'top3' if loop.index <= 3 else '' }}">
               {% if drive_thumbnails %}
               <td style="padding:4px 6px;">
                 {% if td %}
                 <img src="{{ td.thumb }}" alt="{{ a.ad_code }}"
-                     data-preview="{{ td.preview }}" data-title="{{ a.ad_code }}"
+                     data-preview="{{ td.preview }}" data-title="{{ a.ad_code }}" data-ad="{{ chave_peca(a.ad_code, a.nome) }}"
                      data-gasto="{{ a.gasto | brl }}" data-leads="{{ a.leads | num }}"
                      data-cpl="{{ a.cpl | brl if a.leads > 0 else '' }}" data-cpm="{{ a.cpm | brl }}"
                      data-ctr="{{ '%.2f'|format(a.ctr) | replace('.', ',') if a.ctr is defined }}"
@@ -400,13 +400,13 @@
           </thead>
           <tbody>
             {% for a in youtube_ads_preq %}
-            {% set td = drive_thumbnails.get(a.ad_code) if drive_thumbnails else None %}
+            {% set td = miniatura(drive_thumbnails, a.ad_code, a.nome) %}
             <tr class="{{ 'top3' if loop.index <= 3 else '' }}">
               {% if mostra_thumb %}
               <td style="padding:4px 6px;">
                 {% if td or a.video_id %}
                 <img src="{{ 'https://i.ytimg.com/vi/' ~ a.video_id ~ '/mqdefault.jpg' if a.video_id else td.thumb }}" alt="{{ a.ad_code }}"
-                     data-preview="{{ 'https://www.youtube.com/embed/' ~ a.video_id if a.video_id else td.preview }}" data-title="{{ a.ad_code }}" data-plataforma="google"
+                     data-preview="{{ 'https://www.youtube.com/embed/' ~ a.video_id if a.video_id else td.preview }}" data-title="{{ a.ad_code }}" data-ad="{{ chave_peca(a.ad_code, a.nome) }}" data-plataforma="google"
                      data-gasto="{{ a.gasto | brl }}" data-leads="{{ a.leads | num }}"
                      data-cpl="{{ a.cpl | brl if a.leads > 0 else '' }}" data-cpm="{{ a.cpm | brl }}"
                      data-ctr="{{ '%.2f'|format(a.ctr) | replace('.', ',') if a.ctr is defined }}"

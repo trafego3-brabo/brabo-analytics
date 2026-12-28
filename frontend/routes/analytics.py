@@ -228,6 +228,7 @@ async def captacao(request: Request, launch_code: str | None = None, trilha: str
     comparecimento_wpp = comparecimento_grupos(
         leads_active_total, wa_resumo, (leads_x_whatsapp or {}).get("total_whatsapp"),
     )
+    comparecimento_blocos = {b: comparecimento_grupos(leads_active_total, {b: r}) for b, r in wa_resumo.items()}
 
     # Divisão de Verba por Público em Cada Dia (Previsto x Realizado) —
     # pauta debriefing 08/09/26, mesmo cruzamento já usado em /verba.
@@ -260,7 +261,7 @@ async def captacao(request: Request, launch_code: str | None = None, trilha: str
         total_leads_camp=total_leads_camp, total_gasto_camp=total_gasto_camp,
         leads_x_whatsapp=leads_x_whatsapp, leads_active_total=leads_active_total,
         wa_resumo=wa_resumo, wa_hist=wa_hist, rotulos_blocos=rotulos_blocos,
-        comparecimento_wpp=comparecimento_wpp,
+        comparecimento_wpp=comparecimento_wpp, comparecimento_blocos=comparecimento_blocos,
         utm_cobertura=utm_cobertura,
         prev_kpis=prev_kpis,
         tipos_campanha=tipos_campanha,

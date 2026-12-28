@@ -141,7 +141,7 @@
 
 {# Grupos de WhatsApp de um bloco (normal ou VIP): resumo + contagem diária. Dados de whatsapp_sheets_* (cópia da planilha
    "LEAD TOTAL"); a mesma fonte da página /whatsapp. `linhas` vem em ordem cronológica, aqui a mais recente fica em cima. #}
-{% macro grupos_whatsapp(rotulo, resumo, linhas) %}
+{% macro grupos_whatsapp(rotulo, resumo, linhas, comparecimento=None) %}
 <div class="section">
   <div class="section-title"><i class="ti ti-brand-whatsapp" style="color:var(--bs-success)"></i> Grupos de WhatsApp — {{ rotulo }}</div>
   {% if resumo %}
@@ -153,6 +153,10 @@
         <tr>
           <th class="th-dark" title="Pessoas que já entraram nos grupos desde o início">Total</th>
           <th class="th-dark" title="Pessoas ativas nos grupos agora">Total limpo</th>
+          {% if comparecimento %}
+          <th class="th-dark" title="Leads do lançamento no Active Campaign">Leads cadastrados</th>
+          <th class="th-dark" title="Total limpo ÷ leads cadastrados">Taxa de comparecimento</th>
+          {% endif %}
           <th class="th-dark">Grupos cheios</th>
           <th class="th-dark" title="Entradas no dia mais recente com dado">Entradas (dia)</th>
           <th class="th-dark" title="Saídas no dia mais recente com dado">Saídas (dia)</th>
@@ -163,6 +167,10 @@
         <tr>
           <td class="numero">{{ resumo.total | num if resumo.total is not none else "–" }}</td>
           <td class="numero td-bold">{{ resumo.total_limpo | num if resumo.total_limpo is not none else "–" }}</td>
+          {% if comparecimento %}
+          <td class="numero">{{ comparecimento.cadastrados | num if comparecimento.cadastrados is not none else "–" }}</td>
+          <td class="numero td-bold">{% if comparecimento.taxa is not none %}{{ comparecimento.taxa | round(1) }}%{% else %}–{% endif %}</td>
+          {% endif %}
           <td class="numero">{{ resumo.grupos | num if resumo.grupos is not none else "–" }}</td>
           <td class="numero">{{ ent | num }}</td>
           <td class="numero {% if sai %}negativo{% endif %}">{{ sai | num }}</td>

@@ -354,7 +354,7 @@
     {% if wa_resumo or wa_hist %}
     {% for chave in ["normal", "vip"] %}
     {% if wa_resumo.get(chave) or wa_hist.get(chave) %}
-    {{ grupos_whatsapp(rotulos_blocos.get(chave, chave), wa_resumo.get(chave), wa_hist.get(chave)) }}
+    {{ grupos_whatsapp(rotulos_blocos.get(chave, chave), wa_resumo.get(chave), wa_hist.get(chave), comparecimento_blocos.get(chave)) }}
     {% endif %}
     {% endfor %}
     <div style="font-size:11px;color:var(--bs-ink-muted);margin:-8px 0 var(--s3)">

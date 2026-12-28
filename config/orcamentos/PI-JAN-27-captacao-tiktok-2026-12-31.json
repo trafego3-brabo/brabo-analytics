@@ -1,0 +1,18 @@
+{
+  "lancamento": "PI-JAN-27",
+  "descricao": "Captação TikTok Frio: verba de 31/12 pela curva do ORCAMENTO_PI-JAN-27 §4.3. Curva aceita pelo Gustavo em 28/12.",
+  "aplicar_em": "2026-12-31",
+  "total_aprovado": 699,
+  "campanhas": [
+    {
+      "plataforma": "tiktok",
+      "conta": "7672372009393324039",
+      "id": "1885840941449394",
+      "nome": "[TK][cadastro][captação][frio][principal][PI-JAN-27][28.12.26]",
+      "valor": 699,
+      "valor_atual": 1229,
+      "status": "ENABLE"
+    }
+  ],
+  "confirmacao_previa": "6395246b5440c3e7a1474126b292ac5fe1ca011d851be49b82993061ce05b24f"
+}

@@ -18,18 +18,18 @@ def assinatura(dados):
     return sha256(json.dumps(dados, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
-def conferir(c, meta, google):
+def conferir(c, meta, google, tiktok=None):
     alvo = centavos(c["valor"])
-    cli = meta if c["plataforma"] == "meta" else google
+    cli = {"meta": meta, "google": google, "tiktok": tiktok}[c["plataforma"]]
     antes = cli.ler_verba(c, alvo)
     if "valor_atual" in c and antes != centavos(c["valor_atual"]):
         raise ValueError(f"{c['id']}: valor_atual diverge do plano")
     return antes, alvo
 
 
-def executar(plano, meta, google, confirmar=None):
+def executar(plano, meta, google, confirmar=None, *, tiktok=None):
     campanhas = plano["campanhas"]
-    pares = [conferir(c, meta, google) for c in campanhas]
+    pares = [conferir(c, meta, google, tiktok) for c in campanhas]
     chave = assinatura([plano, pares])
     for c, (antes, alvo) in zip(campanhas, pares):
         print(f"{c['plataforma']} {c['id']} {c['nome']} {antes/100:.2f} -> {alvo/100:.2f}")
@@ -51,6 +51,8 @@ def executar(plano, meta, google, confirmar=None):
         try:
             if c["plataforma"] == "meta":
                 meta.definir_verba_diaria(c["id"], c["valor"], plano=c, antes=antes)
+            elif c["plataforma"] == "tiktok":
+                tiktok.definir_verba_diaria(c["conta"], c["id"], c["valor"], plano=c, antes=antes)
             else:
                 google.definir_verba_diaria(c["conta"], c["id"], c["valor"], plano=c, antes=antes)
             concluidas.append(c["id"])

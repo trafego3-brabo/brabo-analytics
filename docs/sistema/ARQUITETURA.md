@@ -2,7 +2,7 @@
 titulo: "Arquitetura do Brabo Analytics — 2026-11-03"
 area: sistema
 status: vigente
-atualizado: 2026-12-23
+atualizado: 2026-12-28
 responde:
   - "por que a miniatura do criativo abre um video do youtube no lugar do anuncio do meta"
   - "por que video que so roda no youtube aparece sem miniatura no analytics"
@@ -484,6 +484,9 @@ relacionados:
 >
 >
 > **Modal do criativo: mesmo código com peças diferentes no Meta e no Google (2026-12-23)**
+>
+>
+> **Taxa de comparecimento dos grupos na Captação (2026-12-28)**
 >
 
 <!-- SUMARIO:FIM -->
@@ -3177,3 +3180,7 @@ scripts/comparar_etapas.py consulta o calendário operacional e as tabelas diár
 **Pré-quali em `/criativos` sempre separada por plataforma (23/12/26).** A tabela única somava Meta e Google pelo código, juntando gasto e leads de anúncios diferentes com o mesmo ADxxx. Agora há uma tabela do YouTube e outra do Meta, com a venda de cada canal.
 
 **Ranking Geral de `/criativos` e Score por plataforma (23/12/26).** O ranking da Captação saiu de uma tabela única para uma do YouTube/Google e outra do Facebook (Meta), com a venda de cada canal; os cards do topo seguem somando as duas. Código que só existe na UTM (`sem_ad_na_plataforma`) fica na tabela do Google, porque o gasto dele é da campanha do Google. `/criativos/score` passou a devolver `por_plataforma: {"meta": {AD: nota}, "google": {AD: nota}}` no lugar de `anuncios` (`score_criativos.notas_do_ranking`): anúncio que rodou nas duas tem uma nota em cada, com os leads A do próprio canal (`por_canal_ad`). `/meta` e `/google` leem a nota da sua plataforma. "Validados vs Novos" e os destaques da página continuam consolidados por código.
+
+## Taxa de comparecimento dos grupos na Captação (2026-12-28)
+
+O card "Leads que Entraram nos Grupos" virou "Taxa de Comparecimento dos Grupos" (pedido do Murilo): pessoas dentro dos grupos agora ÷ leads cadastrados no Active, com os dois números e o pico num dia no próprio card. O cálculo fica em `comparecimento_grupos` (`frontend/db_readers/whatsapp_groups.py`) e usa `contar_lancamento`, a mesma contagem da página de grupos. Soma normal e VIP sem descontar quem está nos dois. Sem cadastro, ou com mais gente nos grupos que cadastros (PBC-JAN-27 antes da Captação), a taxa aparece como "–". A tabela mais abaixo e o debriefing continuam pelo pico.

@@ -535,6 +535,20 @@ def read_leads_x_whatsapp(launch_folder_or_code: Any) -> dict | None:
     }
 
 
+def comparecimento_grupos(cadastrados: int | None, contagem: dict | None, pico: int | None = None) -> dict | None:
+    """Taxa de comparecimento dos grupos: pessoas dentro AGORA (normal + VIP) ÷ leads cadastrados no Active.
+
+    `contagem` é o retorno de `whatsapp_sheets.contar_lancamento`; `pico` vem de `read_leads_x_whatsapp`, que tem
+    cache mais longo e pode estar atrás da contagem atual. Quem está no normal e no VIP conta duas vezes.
+    A taxa fica None sem cadastro, ou quando há mais gente nos grupos que cadastros (grupo aberto antes da Captação)."""
+    valores = [b["total_limpo"] for b in (contagem or {}).values() if b and b.get("total_limpo") is not None]
+    dentro = sum(valores) if valores else None
+    if dentro is None and not pico:
+        return None
+    taxa = dentro / cadastrados * 100 if cadastrados and dentro is not None and dentro <= cadastrados else None
+    return {"cadastrados": cadastrados, "dentro": dentro, "taxa": taxa, "pico": max(pico or 0, dentro or 0)}
+
+
 def read_vendas_grupos_whatsapp(launch_folder_or_code: Any) -> dict | None:
     """Vendas cruzadas com presença nos grupos de WhatsApp (por telefone):
     quantas aconteceram com o comprador dentro de um grupo VIP, dentro de um

@@ -132,11 +132,18 @@
         <div class="tp-kpi-top">
           <div class="tp-icon success"><i class="ti ti-brand-whatsapp"></i></div>
         </div>
-        <div class="tp-value">{{ leads_x_whatsapp.total_whatsapp | num if leads_x_whatsapp else "–" }}</div>
-        <div class="tp-label">Leads que Entraram nos Grupos</div>
-        <div class="tp-compare">
-          {% if leads_x_whatsapp %}Taxa de entrada nos grupos de <span class="plat-wa">WhatsApp</span>: <strong>{{ leads_x_whatsapp.taxa_entrada | round(1) }}%</strong>{% else %}Sem dados{% endif %}
+        {% set cw = comparecimento_wpp %}
+        <div class="tp-value">{% if cw and cw.taxa is not none %}{{ cw.taxa | round(1) }}%{% else %}–{% endif %}</div>
+        <div class="tp-label">Taxa de Comparecimento dos Grupos</div>
+        {% if cw %}
+        <div class="tp-compare" title="Dentro dos grupos agora ÷ leads cadastrados. Soma grupos normais e VIP: quem está nos dois conta duas vezes.">
+          Leads cadastrados: <strong>{{ cw.cadastrados | num if cw.cadastrados is not none else "–" }}</strong><br>
+          Dentro dos grupos de <span class="plat-wa">WhatsApp</span> agora: <strong>{{ cw.dentro | num if cw.dentro is not none else "–" }}</strong><br>
+          Pico num dia: {{ cw.pico | num }}
         </div>
+        {% else %}
+        <div class="tp-compare">Sem dados</div>
+        {% endif %}
       </div>
       {% endif %}
 
@@ -338,7 +345,7 @@
         </table>
       </div>
       <div style="font-size:11px;color:var(--bs-ink-muted);margin-top:8px">
-        Taxa de Comparecimento WPP = pessoas ativas nos grupos de WhatsApp ÷ total de leads (Active Campaign). "Promessa" é texto livre, ainda sem campo no wizard.
+        Taxa de Comparecimento WPP = pico de pessoas nos grupos de WhatsApp num dia ÷ total de leads (Active Campaign). A taxa com quem está nos grupos agora fica nos KPIs Principais. "Promessa" é texto livre, ainda sem campo no wizard.
       </div>
     </div>
     {% endif %}

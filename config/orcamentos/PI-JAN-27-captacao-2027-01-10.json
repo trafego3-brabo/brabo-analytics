@@ -1,0 +1,177 @@
+{
+  "lancamento": "PI-JAN-27",
+  "descricao": "Captação Facebook (Meta) + YouTube (Google) — verba de 10/01 pela curva do ORCAMENTO_PI-JAN-27 §4.3 (4,6%: Meta R$ 25691 · YouTube R$ 29999); campanha = dia da plataforma × participação na PREVIA §1. Imagem e Shorts do YouTube Quente não criadas (decisão do Gustavo, 22/12): a parte delas fica fora.",
+  "aplicar_em": "2027-01-10",
+  "total_aprovado": 54416.53,
+  "campanhas": [
+    {
+      "plataforma": "meta",
+      "conta": "act_1407542209639031",
+      "id": "120249511132300014",
+      "nome": "[MA][cadastro][captação][quente][principal][PI-JAN-27][28.12.26]",
+      "valor": 8298.96,
+      "valor_atual": 8225.95,
+      "status": "ACTIVE"
+    },
+    {
+      "plataforma": "meta",
+      "conta": "act_1407542209639031",
+      "id": "120249512162900014",
+      "nome": "[MA][cadastro][captação][quente][potencial][PI-JAN-27][28.12.26]",
+      "valor": 2766.32,
+      "valor_atual": 2741.98,
+      "status": "ACTIVE"
+    },
+    {
+      "plataforma": "meta",
+      "conta": "act_1407542209639031",
+      "id": "120249513549920014",
+      "nome": "[MA][cadastro][captação][quente][carrossel][PI-JAN-27][28.12.26]",
+      "valor": 2586.71,
+      "valor_atual": 2563.95,
+      "status": "ACTIVE"
+    },
+    {
+      "plataforma": "meta",
+      "conta": "act_1407542209639031",
+      "id": "120249513562720014",
+      "nome": "[MA][cadastro][captação][quente][reels][PI-JAN-27][28.12.26]",
+      "valor": 718.55,
+      "valor_atual": 712.23,
+      "status": "ACTIVE"
+    },
+    {
+      "plataforma": "meta",
+      "conta": "act_1407542209639031",
+      "id": "120249513992490014",
+      "nome": "[MA][cadastro][captação][frio][principal][PI-JAN-27][28.12.26]",
+      "valor": 2451.61,
+      "valor_atual": 2430.04,
+      "status": "ACTIVE"
+    },
+    {
+      "plataforma": "meta",
+      "conta": "act_1407542209639031",
+      "id": "120249513994410014",
+      "nome": "[MA][cadastro][captação][frio][potencial][PI-JAN-27][28.12.26]",
+      "valor": 817.2,
+      "valor_atual": 810.01,
+      "status": "ACTIVE"
+    },
+    {
+      "plataforma": "meta",
+      "conta": "act_1407542209639031",
+      "id": "120249514000840014",
+      "nome": "[MA][cadastro][captação][frio][carrossel][PI-JAN-27][28.12.26]",
+      "valor": 764.16,
+      "valor_atual": 757.44,
+      "status": "ACTIVE"
+    },
+    {
+      "plataforma": "meta",
+      "conta": "act_1407542209639031",
+      "id": "120249514004880014",
+      "nome": "[MA][cadastro][captação][frio][reels][PI-JAN-27][28.12.26]",
+      "valor": 212.27,
+      "valor_atual": 210.4,
+      "status": "ACTIVE"
+    },
+    {
+      "plataforma": "meta",
+      "conta": "act_1407542209639031",
+      "id": "120249514313510014",
+      "nome": "[MA][cadastro][captação][específico][principal][PI-JAN-27][28.12.26]",
+      "valor": 4086.01,
+      "valor_atual": 4050.07,
+      "status": "ACTIVE"
+    },
+    {
+      "plataforma": "meta",
+      "conta": "act_1407542209639031",
+      "id": "120249514317470014",
+      "nome": "[MA][cadastro][captação][específico][potencial][PI-JAN-27][28.12.26]",
+      "valor": 1362.02,
+      "valor_atual": 1350.04,
+      "status": "ACTIVE"
+    },
+    {
+      "plataforma": "meta",
+      "conta": "act_1407542209639031",
+      "id": "120249514321550014",
+      "nome": "[MA][cadastro][captação][específico][carrossel][PI-JAN-27][28.12.26]",
+      "valor": 1273.54,
+      "valor_atual": 1262.33,
+      "status": "ACTIVE"
+    },
+    {
+      "plataforma": "meta",
+      "conta": "act_1407542209639031",
+      "id": "120249514325410014",
+      "nome": "[MA][cadastro][captação][específico][reels][PI-JAN-27][28.12.26]",
+      "valor": 353.75,
+      "valor_atual": 350.64,
+      "status": "ACTIVE"
+    },
+    {
+      "plataforma": "google",
+      "conta": "6482320788",
+      "id": "24668132338",
+      "nome": "[GA][cadastro][captação][quente][principal][PI-JAN-27][28.12.26]",
+      "valor": 9169.51,
+      "valor_atual": 9088.51,
+      "status": "ENABLED",
+      "orcamento_id": "customers/6482320788/campaignBudgets/16192483901"
+    },
+    {
+      "plataforma": "google",
+      "conta": "6482320788",
+      "id": "24656847252",
+      "nome": "[GA][cadastro][captação][quente][potencial][PI-JAN-27][28.12.26]",
+      "valor": 2292.35,
+      "valor_atual": 2272.1,
+      "status": "ENABLED",
+      "orcamento_id": "customers/6482320788/campaignBudgets/16202333416"
+    },
+    {
+      "plataforma": "google",
+      "conta": "6482320788",
+      "id": "24668136652",
+      "nome": "[GA][cadastro][captação][frio][principal][PI-JAN-27][28.12.26]",
+      "valor": 3848.93,
+      "valor_atual": 3814.93,
+      "status": "ENABLED",
+      "orcamento_id": "customers/6482320788/campaignBudgets/16197119676"
+    },
+    {
+      "plataforma": "google",
+      "conta": "6482320788",
+      "id": "24656851425",
+      "nome": "[GA][cadastro][captação][frio][potencial][PI-JAN-27][28.12.26]",
+      "valor": 962.23,
+      "valor_atual": 953.73,
+      "status": "ENABLED",
+      "orcamento_id": "customers/6482320788/campaignBudgets/16202336587"
+    },
+    {
+      "plataforma": "google",
+      "conta": "6482320788",
+      "id": "24661616567",
+      "nome": "[GA][cadastro][captação][específico][principal][PI-JAN-27][28.12.26]",
+      "valor": 9961.93,
+      "valor_atual": 9873.93,
+      "status": "ENABLED",
+      "orcamento_id": "customers/6482320788/campaignBudgets/16192491338"
+    },
+    {
+      "plataforma": "google",
+      "conta": "6482320788",
+      "id": "24656856693",
+      "nome": "[GA][cadastro][captação][específico][potencial][PI-JAN-27][28.12.26]",
+      "valor": 2490.48,
+      "valor_atual": 2468.48,
+      "status": "ENABLED",
+      "orcamento_id": "customers/6482320788/campaignBudgets/16192494710"
+    }
+  ],
+  "confirmacao_previa": "e631676e937f07fdf482a2230554932199c3ddc21ed8f6f50c970b03cbfaf32e"
+}

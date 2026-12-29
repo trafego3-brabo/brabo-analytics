@@ -138,7 +138,7 @@
       "id": "24668136652",
       "nome": "[GA][cadastro][captação][frio][principal][PI-JAN-27][28.12.26]",
       "valor": 3115.12,
-      "valor_atual": 9860.0,
+      "valor_atual": 10460.0,
       "status": "ENABLED",
       "orcamento_id": "customers/6482320788/campaignBudgets/16197119676"
     },
@@ -173,5 +173,5 @@
       "orcamento_id": "customers/6482320788/campaignBudgets/16192494710"
     }
   ],
-  "confirmacao_previa": "933bdeb10dad6df83ad9c5b1c5ca1ff745dd82747b51001bf7f3dec77adbdb0e"
+  "confirmacao_previa": "640283eb2f79aceb2f42d922c25bbb58046d8e712fa8685faf3c7cd3a6d2d6e0"
 }

@@ -118,7 +118,7 @@
       "id": "24668132338",
       "nome": "[GA][cadastro][captação][quente][principal][PI-JAN-27][28.12.26]",
       "valor": 12368.85,
-      "valor_atual": 12500.0,
+      "valor_atual": 16000.0,
       "status": "ENABLED",
       "orcamento_id": "customers/6482320788/campaignBudgets/16192483901"
     },
@@ -158,7 +158,7 @@
       "id": "24661616567",
       "nome": "[GA][cadastro][captação][específico][principal][PI-JAN-27][28.12.26]",
       "valor": 13437.77,
-      "valor_atual": 15000.0,
+      "valor_atual": 18000.0,
       "status": "ENABLED",
       "orcamento_id": "customers/6482320788/campaignBudgets/16192491338"
     },
@@ -173,5 +173,5 @@
       "orcamento_id": "customers/6482320788/campaignBudgets/16192494710"
     }
   ],
-  "confirmacao_previa": "bcb0e26337f4ecc10464c2dbd250f155be6a61e8e1631c0ad85b214901963a80"
+  "confirmacao_previa": "361389cf861b2fd2879ac2513c3483295e55a2f8bffa5aaa92524002d2aca2f9"
 }

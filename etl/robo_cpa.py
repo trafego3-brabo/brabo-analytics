@@ -9,18 +9,25 @@ na janela da rodada, o robô não faz nada naquela conta. Se ninguém mexeu:
 A noite roda antes da ponte da máquina do Murilo (19h00 e 23h30): ela vê a mudança do robô no histórico do Google, que
 demora até 3 minutos, e não age. O Murilo confere e, se quiser, ajusta por cima. Não aproximar os horários dos dela.
 
+Comparação das 12h e das 18h30: 5 horas, sem a última hora fechada (12h usa 6h-11h; 18h30 usa 12h-17h). A última hora
+ainda recebe conversão, e somar desde a 0h mistura a madrugada cara. Só mexe com diferença de 10% ou mais e 30 conversões.
+
 Volta das 8h, grupo a grupo: quem está bem, ou com menos de 15 conversões desde a 0h, volta ao CPA desejado de antes do
 corte; quem está caro volta com 8% a menos. Só desfaz corte com cara de automático (20%, ou parado no piso, das 23h às
 24h). Mexida manual da noite e grupo alterado depois do corte ficam como estão.
 
-Fora da regra, por segurança: não sobe grupo com CPA acima de SUBIR_ATE; piso e teto por produto (LIMITES), 15 conversões no mínimo para comparar, e não comparar
+Fora da regra, por segurança: não sobe grupo com CPA acima de SUBIR_ATE; piso e teto por produto (LIMITES), e não comparar
 campanha com verba alterada há menos de 2h. Nunca mexe em verba, status, anúncio ou Facebook (Meta).
+
+Toda rodada que grava entra no diário da captação do lançamento, no brabo-brain (BRAIN_GITHUB_TOKEN: token do GitHub
+só com Contents: write nesse repositório). Se o registro falhar, a mensagem do Chat avisa para registrar à mão.
 
 Só grava com GOOGLE_CHAT_WEBHOOK_URL_ROBO_CPA configurada (ninguém fica sem saber); sem ela, só calcula e põe no log.
 ROBO_CPA_MODO=sugestao volta a só sugerir. ROBO_CPA_DESLIGADO=1 desliga.
 """
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import logging
 import os
@@ -37,7 +44,9 @@ logger = logging.getLogger("etl.robo_cpa")
 RODADAS = {"manha": (8, 0), "meio_dia": (12, 0), "noite": (18, 30), "madrugada": (23, 0)}
 JANELA_HUMANA = {"meio_dia": (10, 30), "noite": (17, 30), "madrugada": (22, 30)}
 PASSO_SOBE, PASSO_BAIXA, CORTE_MADRUGADA = 0.07, 0.08, 0.20   # CPA-4
-MIN_CONVERSOES = 15
+MIN_CONVERSOES = 15             # volta das 8h
+# Rodadas de comparação (12h e 18h30):
+MIN_COMPARAR, DIFERENCA_MINIMA, HORAS_COMPARADAS = 30, 0.10, 5
 DESCANSO_VERBA = dt.timedelta(hours=2)
 # (piso, teto) do CPA desejado por produto, em R$: faixa praticada em 2026. O piso segura cortes noturnos seguidos.
 # Produto fora desta lista (ex.: Black) não é alterado.
@@ -87,15 +96,19 @@ class Resultado:
     decisoes: list[Decisao] = field(default_factory=list)
     aviso: str = ""
     aplicado: bool = False
+    diario: str = ""            # o que aconteceu com o registro no diário
 
 
 def _reais(micros) -> float | None:
     return int(micros) / 1e6 if micros not in (None, "", 0, "0") else None
 
 
-def janela(agora: dt.datetime) -> tuple[dt.datetime, dt.datetime]:
-    """Horas fechadas de hoje: o que conta para o CPA."""
+def janela(rodada: str, agora: dt.datetime) -> tuple[dt.datetime, dt.datetime]:
+    """Horas que contam para o CPA: [início, fim). Nas de comparação, as 5 anteriores à última hora fechada."""
     fim = agora.replace(minute=0, second=0, microsecond=0)
+    if rodada in ("meio_dia", "noite"):
+        fim -= dt.timedelta(hours=1)
+        return fim - dt.timedelta(hours=HORAS_COMPARADAS), fim
     return fim.replace(hour=0), fim
 
 
@@ -172,11 +185,11 @@ def decidir(rodada: str, grupos: list[Grupo], mudancas: list[Mudanca], agora: dt
         elif g.campanha_id in verba_recente:
             manter("verba da campanha mudou há menos de 2h")
             continue
-        elif g.conv < MIN_CONVERSOES:
-            manter(f"menos de {MIN_CONVERSOES} conversões")
+        elif g.conv < MIN_COMPARAR:
+            manter(f"menos de {MIN_COMPARAR} conversões")
             continue
-        elif abs(cpa / cpa_c - 1) < 0.005:
-            manter("igual ao CPA da campanha")
+        elif abs(cpa / cpa_c - 1) < DIFERENCA_MINIMA - 1e-9:
+            manter(f"menos de {DIFERENCA_MINIMA:.0%} de diferença para a campanha")
             continue
         elif cpa > cpa_c:
             fator, motivo = 1 - PASSO_BAIXA, f"{cpa / cpa_c - 1:.0%} acima da campanha"
@@ -265,8 +278,10 @@ def montar_mensagem(res: Resultado, agora: dt.datetime) -> str:
     linhas = [f"*Robô de CPA (Google) — rodada das {h}h{m:02d}* · {agora:%d/%m} · conta {res.conta}"]
     if res.aviso:
         return "\n".join([*linhas, res.aviso])
+    ini, fim = janela(res.rodada, agora)
+    linhas.append(f"CPA das {ini:%H}h às {fim:%H}h")
     if res.aplicado:
-        linhas.append(f"_{len(mexer)} grupo(s) alterado(s) e conferido(s) na conta. Registrar no diário da etapa._")
+        linhas.append(f"_{len(mexer)} grupo(s) alterado(s) e conferido(s) na conta. {res.diario}_")
     else:
         linhas.append("_Só sugestão: nada foi alterado._")
     if not mexer:
@@ -315,13 +330,89 @@ def enviar_chat(texto: str) -> bool:
     return True
 
 
+# ------------------------------------------------------------------ diário no brabo-brain
+BRAIN = "https://api.github.com/repos/trafego4-baboconcursos/brabo-brain/contents/"
+
+
+def entradas_diario(res: Resultado, agora: dt.datetime) -> dict[str, tuple[str, str]]:
+    """{lançamento: (título, texto)} com o antes e o depois dos grupos alterados."""
+    h, m = RODADAS[res.rodada]
+    ini, fim = janela(res.rodada, agora)
+    por_lanc = defaultdict(list)
+    for d in res.decisoes:
+        if d.acao != "manter":
+            por_lanc[LANCAMENTO.search(d.grupo.campanha).group(1)].append(d)
+    saida = {}
+    for lanc, ds in por_lanc.items():
+        contagem = ", ".join(f"{n} {rotulo}" for rotulo, n in (
+            (r, sum(d.acao == a for d in ds)) for a, r in (("baixar", "baixaram"), ("subir", "subiram"), ("voltar", "voltaram"))) if n)
+        titulo = (f"### ({agora:%d/%m/%y %Hh%M}) Robô de CPA do Google, rodada das {h}h{m:02d}: {len(ds)} grupos "
+                  f"alterados ({contagem}) — autor: Michel Margoliner (robô)")
+        linhas = [titulo,
+                  "- **Regra:** `CPA-4`. Alteração automática pela API do Google Ads, conferida na conta depois de gravar. "
+                  "Só o CPA desejado mudou.",
+                  f"- **Fonte e recorte:** conta Google `{res.conta}`, CPA informado pelo Google das {ini:%H}h às {fim:%H}h "
+                  "(não é o custo por cadastro real).", "",
+                  "| Campanha do Google | Grupo | CPA desejado | CPA do grupo | CPA da campanha | Motivo |", "|---|---|---|---|---|---|"]
+        for d in sorted(ds, key=lambda d: (d.grupo.campanha, d.grupo.nome)):
+            linhas.append(f"| `{d.grupo.campanha_id}` {d.grupo.campanha} | `{d.grupo.id}` {d.grupo.nome.replace('|', '/')} | "
+                          f"{_rs(d.grupo.alvo)} → {_rs(d.novo)} | {_rs(d.cpa)} | {_rs(d.cpa_campanha)} | {d.motivo} |")
+        saida[lanc] = (titulo, "\n".join(linhas) + "\n")
+    return saida
+
+
+def registrar_diario(res: Resultado, agora: dt.datetime, http=None) -> str:
+    """Acrescenta a rodada no fim do diário da captação. Nunca levanta erro: devolve a frase que vai para o Chat."""
+    token = os.environ.get("BRAIN_GITHUB_TOKEN")
+    if not token:
+        return "Diário não gravado (falta BRAIN_GITHUB_TOKEN): registrar à mão."
+    if http is None:
+        import requests as http
+    cab = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
+    falhas = []
+    for lanc, (titulo, texto) in entradas_diario(res, agora).items():
+        url = f"{BRAIN}performance/lancamentos/{lanc}/diario/DIARIO_{lanc}_2-CAPTACAO.md"
+        motivo = "outra pessoa gravou ao mesmo tempo"
+        for _ in range(4):
+            try:
+                r = http.get(url, headers=cab, params={"ref": "main"}, timeout=20)
+                if r.status_code != 200:
+                    motivo = f"leitura HTTP {r.status_code}"
+                    break
+                arq = r.json()
+                atual = base64.b64decode(arq["content"]).decode("utf-8")
+                if not atual.strip():
+                    motivo = "o diário veio vazio"     # arquivo acima de 1 MB: gravar apagaria o conteúdo
+                    break
+                if titulo in atual:                    # a tentativa anterior gravou e só a resposta se perdeu
+                    motivo = ""
+                    break
+                novo = atual.rstrip("\n") + "\n\n" + texto
+                # O sha faz o GitHub recusar (409) se alguém mudou o arquivo depois da leitura.
+                r = http.put(url, headers=cab, timeout=20, json={
+                    "message": f"performance: {lanc} captacao, robo de CPA {agora:%d/%m %Hh%M}", "branch": "main",
+                    "sha": arq["sha"], "content": base64.b64encode(novo.encode("utf-8")).decode()})
+                if r.status_code in (200, 201):
+                    motivo = ""
+                    break
+                if r.status_code != 409:
+                    motivo = f"gravação HTTP {r.status_code}"
+                    break
+            except Exception as e:  # noqa: BLE001 — o CPA já mudou: o aviso no Chat tem que sair de qualquer jeito
+                motivo = type(e).__name__
+        if motivo:
+            logger.error("Robô de CPA: diário de %s não gravado: %s", lanc, motivo)
+            falhas.append(f"{lanc}: {motivo}")
+    return f"Diário não gravado ({'; '.join(falhas)}): registrar à mão." if falhas else "Registrado no diário da captação."
+
+
 def pode_aplicar() -> bool:
     return (os.environ.get("ROBO_CPA_MODO", "aplicar") == "aplicar"
             and bool(os.environ.get("GOOGLE_CHAT_WEBHOOK_URL_ROBO_CPA")))
 
 
 def rodar(rodada: str, agora: dt.datetime | None = None, google=None, enviar=enviar_chat,
-          aplicar: bool | None = None) -> list[str]:
+          aplicar: bool | None = None, registrar=registrar_diario) -> list[str]:
     """Uma rodada nas contas de lançamento. Devolve as mensagens (vazio = sem captação no ar ou robô desligado)."""
     if os.environ.get("ROBO_CPA_DESLIGADO") == "1":
         logger.info("Robô de CPA desligado por ROBO_CPA_DESLIGADO.")
@@ -334,7 +425,7 @@ def rodar(rodada: str, agora: dt.datetime | None = None, google=None, enviar=env
         google = Google()
     agora = agora or dt.datetime.now(BRASILIA)
     aplicar = pode_aplicar() if aplicar is None else aplicar
-    ini, fim = janela(agora)
+    ini, fim = janela(rodada, agora)
     mensagens, erros = [], []
     for conta in P.GOOGLE_CONTAS.values():
         try:
@@ -353,6 +444,7 @@ def rodar(rodada: str, agora: dt.datetime | None = None, google=None, enviar=env
                 google.definir_cpa_grupos(conta, {d.grupo.id: d.novo for d in mexer},
                                           {d.grupo.id: d.grupo.alvo for d in mexer})
                 res.aplicado = True
+                res.diario = registrar(res, agora)
             texto = montar_mensagem(res, agora)
             mensagens.append(texto)
             enviar(texto)

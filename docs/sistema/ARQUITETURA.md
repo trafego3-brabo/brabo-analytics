@@ -2773,6 +2773,14 @@ Job `acoes_agendadas` do `etl/scheduler.py` (a cada 5 min) → `etl/acoes_agenda
 - Valida antes de chamar a plataforma: id numérico, status PAUSED/ACTIVE, até 300 ações. Google fica fora de propósito ("nada automático no Google"; campanha VIDEO nem aceita mutação por API). Status não cascateia: listar o nível que se quer.
 - 1º uso: `PI-NOV-26-pausar-AD304-2026-11-05-22h.json` (13 anúncios do AD304, 05/11 22h).
 
+## Robô de CPA desejado do Google, modo sugestão (2026-12-29)
+
+Jobs `robo_cpa_*` do `etl/scheduler.py` (8h30, 11h30, 18h30 e 23h30, hora de Brasília) → `etl/robo_cpa.py`: leem as campanhas `[captação]` Demand Gen com CPA desejado nas contas de `GOOGLE_CONTAS`, aplicam a regra `CPA-4` do brabo-brain e mandam a sugestão de antes/depois por grupo de anúncios no Google Chat. **Não alteram nada no Google**: o módulo só recebe a função de leitura (`buscar`), e um teste impede a entrada de código de escrita. Quem decide e aplica é o time.
+
+Travas além da `CPA-4`: variação máxima de 15% por grupo no dia (contada do alvo que valia à 0h), piso e teto por produto (`LIMITES`), mínimo de 15 conversões, 2h de descanso depois de mudança de CPA ou de verba, 1 em cada 3 grupos parado para comparação, e nenhuma sugestão de subir às 8h30 e às 18h30. O CPA usado é o informado pelo Google, não o do cadastro real.
+
+Variáveis do scheduler: `GOOGLE_CHAT_WEBHOOK_URL_ROBO_CPA` (espaço que recebe; sem ela a sugestão sai só no log) e `ROBO_CPA_DESLIGADO=1` (desliga). Prévia no terminal, sem enviar: `python etl/robo_cpa.py meio_dia`.
+
 ## Comercial — motor de comissão, fase 1 (2026-11-06)
 
 Primeira parte da área Comercial ([[PLANO_AREA_COMERCIAL_COMISSOES]], plano [[PLANO_IMPLEMENTACAO_COMERCIAL_FASE1]]). **Sem tela e sem gravar no banco ainda** — só o cálculo e a conciliação com a planilha do comercial.

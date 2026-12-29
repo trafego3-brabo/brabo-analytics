@@ -1,0 +1,39 @@
+{
+  "lancamento": "PI-JAN-27",
+  "descricao": "Captação YouTube (Google), campanhas [best-ads] com AD174 e AD182: 40% da diária da [principal] da mesma temperatura em 2027-01-05 (decisão do Gustavo, 29/12). Aplicar junto com PI-JAN-27-captacao-2027-01-05.json.",
+  "aplicar_em": "2027-01-05",
+  "total_aprovado": 18862.61,
+  "campanhas": [
+    {
+      "plataforma": "google",
+      "conta": "6482320788",
+      "id": "24675573480",
+      "nome": "[GA][cadastro][captação][quente][best-ads][PI-JAN-27][30.12.26]",
+      "valor": 7526.46,
+      "valor_atual": 5926.02,
+      "status": "ENABLED",
+      "orcamento_id": "customers/6482320788/campaignBudgets/16217730712"
+    },
+    {
+      "plataforma": "google",
+      "conta": "6482320788",
+      "id": "24686814370",
+      "nome": "[GA][cadastro][captação][frio][best-ads][PI-JAN-27][30.12.26]",
+      "valor": 3159.26,
+      "valor_atual": 2487.46,
+      "status": "ENABLED",
+      "orcamento_id": "customers/6482320788/campaignBudgets/16217729677"
+    },
+    {
+      "plataforma": "google",
+      "conta": "6482320788",
+      "id": "24675571584",
+      "nome": "[GA][cadastro][captação][específico][best-ads][PI-JAN-27][30.12.26]",
+      "valor": 8176.89,
+      "valor_atual": 6438.15,
+      "status": "ENABLED",
+      "orcamento_id": "customers/6482320788/campaignBudgets/16217730220"
+    }
+  ],
+  "confirmacao_previa": "28c57e15771ac2418b786d8af57dd339202f89628e2ee9fba986fa64e691223d"
+}

@@ -1,8 +1,8 @@
 {
   "lancamento": "PI-JAN-27",
-  "descricao": "Captação Facebook (Meta) + YouTube (Google) — verba de 02/01 pela curva do ORCAMENTO_PI-JAN-27 §4.3 (6,2%: Meta R$ 34885 · YouTube R$ 40734); campanha = dia da plataforma × participação na PREVIA §1. Imagem e Shorts do YouTube Quente não criadas (decisão do Gustavo, 22/12): a parte delas fica fora.",
+  "descricao": "Captação Facebook (Meta) + YouTube (Google) — verba de 02/01 pela curva do ORCAMENTO_PI-JAN-27 §4.3 (6,2%: Meta R$ 34885 · YouTube R$ 40734); campanha = dia da plataforma × participação na PREVIA §1. Imagem e Shorts do YouTube Quente não criadas (decisão do Gustavo, 22/12): a parte delas fica fora. Google: 40% de cada [principal] vai para a [best-ads] da mesma temperatura, no arquivo PI-JAN-27-captacao-best-ads-2027-01-02.json (decisão do Gustavo, 29/12); a soma dos dois arquivos é o total anterior do dia.",
   "aplicar_em": "2027-01-02",
-  "total_aprovado": 73889.81,
+  "total_aprovado": 61408.3,
   "campanhas": [
     {
       "plataforma": "meta",
@@ -117,8 +117,8 @@
       "conta": "6482320788",
       "id": "24668132338",
       "nome": "[GA][cadastro][captação][quente][principal][PI-JAN-27][28.12.26]",
-      "valor": 12450.77,
-      "valor_atual": 7036.61,
+      "valor": 7470.46,
+      "valor_atual": 4221.97,
       "status": "ENABLED",
       "orcamento_id": "customers/6482320788/campaignBudgets/16192483901"
     },
@@ -137,8 +137,8 @@
       "conta": "6482320788",
       "id": "24668136652",
       "nome": "[GA][cadastro][captação][frio][principal][PI-JAN-27][28.12.26]",
-      "valor": 5226.25,
-      "valor_atual": 2953.64,
+      "valor": 3135.75,
+      "valor_atual": 1772.18,
       "status": "ENABLED",
       "orcamento_id": "customers/6482320788/campaignBudgets/16197119676"
     },
@@ -157,8 +157,8 @@
       "conta": "6482320788",
       "id": "24661616567",
       "nome": "[GA][cadastro][captação][específico][principal][PI-JAN-27][28.12.26]",
-      "valor": 13526.76,
-      "valor_atual": 7644.71,
+      "valor": 8116.06,
+      "valor_atual": 4586.83,
       "status": "ENABLED",
       "orcamento_id": "customers/6482320788/campaignBudgets/16192491338"
     },
@@ -173,5 +173,5 @@
       "orcamento_id": "customers/6482320788/campaignBudgets/16192494710"
     }
   ],
-  "confirmacao_previa": "507cf841244045249f5357ab975cc8e73ce0740b6cf4eba2189b7b169bd78bb4"
+  "confirmacao_previa": "a35255f9b46b4ba0eb567c460cc9d11b4f50156806b9b1a0b188078814d72ea1"
 }

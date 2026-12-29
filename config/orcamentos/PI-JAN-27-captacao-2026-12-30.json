@@ -1,8 +1,8 @@
 {
   "lancamento": "PI-JAN-27",
-  "descricao": "Captação Facebook (Meta) + YouTube (Google) — verba de 30/12 pela curva do ORCAMENTO_PI-JAN-27 §4.3 (6,2%: Meta R$ 34655 · YouTube R$ 40466); campanha = dia da plataforma × participação na PREVIA §1. Imagem e Shorts do YouTube Quente não criadas (decisão do Gustavo, 22/12): a parte delas fica fora.",
+  "descricao": "Captação Facebook (Meta) + YouTube (Google) — verba de 30/12 pela curva do ORCAMENTO_PI-JAN-27 §4.3 (6,2%: Meta R$ 34655 · YouTube R$ 40466); campanha = dia da plataforma × participação na PREVIA §1. Imagem e Shorts do YouTube Quente não criadas (decisão do Gustavo, 22/12): a parte delas fica fora. Google: 40% de cada [principal] vai para a [best-ads] da mesma temperatura, no arquivo PI-JAN-27-captacao-best-ads-2026-12-30.json (decisão do Gustavo, 29/12); a soma dos dois arquivos é o total anterior do dia.",
   "aplicar_em": "2026-12-30",
-  "total_aprovado": 73403.2,
+  "total_aprovado": 61003.81,
   "campanhas": [
     {
       "plataforma": "meta",
@@ -117,7 +117,7 @@
       "conta": "6482320788",
       "id": "24668132338",
       "nome": "[GA][cadastro][captação][quente][principal][PI-JAN-27][28.12.26]",
-      "valor": 12368.85,
+      "valor": 7421.31,
       "valor_atual": 16000.0,
       "status": "ENABLED",
       "orcamento_id": "customers/6482320788/campaignBudgets/16192483901"
@@ -137,7 +137,7 @@
       "conta": "6482320788",
       "id": "24668136652",
       "nome": "[GA][cadastro][captação][frio][principal][PI-JAN-27][28.12.26]",
-      "valor": 5191.86,
+      "valor": 3115.12,
       "valor_atual": 9860.0,
       "status": "ENABLED",
       "orcamento_id": "customers/6482320788/campaignBudgets/16197119676"
@@ -157,7 +157,7 @@
       "conta": "6482320788",
       "id": "24661616567",
       "nome": "[GA][cadastro][captação][específico][principal][PI-JAN-27][28.12.26]",
-      "valor": 13437.77,
+      "valor": 8062.66,
       "valor_atual": 18000.0,
       "status": "ENABLED",
       "orcamento_id": "customers/6482320788/campaignBudgets/16192491338"
@@ -173,5 +173,5 @@
       "orcamento_id": "customers/6482320788/campaignBudgets/16192494710"
     }
   ],
-  "confirmacao_previa": "361389cf861b2fd2879ac2513c3483295e55a2f8bffa5aaa92524002d2aca2f9"
+  "confirmacao_previa": "933bdeb10dad6df83ad9c5b1c5ca1ff745dd82747b51001bf7f3dec77adbdb0e"
 }

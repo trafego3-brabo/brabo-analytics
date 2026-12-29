@@ -71,6 +71,9 @@ relacionados:
 > **Alerta de orçamento: lançamento em andamento sem etapas (2026-10-23)**
 >
 >
+> **Alerta de orçamento no Google Chat (2026-12-29)**
+>
+>
 > **Funil de respondentes do /pesquisas: 6 etapas, desenhado no Figma (2026-10-23)**
 >
 >
@@ -518,6 +521,12 @@ O aquecimento mantém o snapshot anterior quando um bloco falha (para a seção 
 ## Alerta de orçamento: lançamento em andamento sem etapas (2026-10-23)
 
 `etl/budget_alert.py` só acompanha lançamento com `launch_config.etapas`. Sem etapas ele pulava o lançamento em silêncio (PI-NOV-26 ficou de fora do Slack). Agora todo lançamento em andamento (janela do `dim_lancamentos` inclui hoje) sem etapas aparece na seção "Atenção" do relatório. Lançamento novo precisa de etapas provisionadas (ver `scripts/provisionar_etapas_pi_nov_26.py` como exemplo).
+
+## Alerta de orçamento no Google Chat (2026-12-29)
+
+O relatório das 8h15, 13h15 e 21h15 (`etl/budget_alert.py`) vai para o espaço "Orçamento" do Google Chat pelo webhook `GCHAT_WEBHOOK_URL`, que precisa existir no serviço `brabo-analytics-scheduler`. As variáveis `SLACK_*` só são usadas se o webhook estiver vazio. Mensagem acima de 30.000 bytes é dividida em partes, sempre em quebra de linha.
+
+**Problema que motivou a mudança:** o último envio aceito foi em 10/12/26 às 8h16 (`budget_alert_state.last_sent`). O job continuou rodando e gravando estado, mas a `main` ainda enviava só para o Slack. A migração estava pronta desde 01/12/26 na branch `migracao/alerta-orcamento-google-chat`, sem ter sido juntada. Para saber se o alerta está saindo, confira `last_sent`, e não apenas se o scheduler está no ar.
 
 ## Funil de respondentes do /pesquisas: 6 etapas, desenhado no Figma (2026-10-23)
 

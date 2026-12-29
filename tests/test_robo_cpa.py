@@ -13,7 +13,7 @@ import robo_cpa as rc  # noqa: E402
 from scripts.ads.google import Google  # noqa: E402
 
 CAMP = "[GA][cadastro][captação][quente][principal][PI-JAN-27][28.12.26]"
-HORA = {"manha": (8, 0), "meio_dia": (12, 0), "noite": (19, 10), "madrugada": (23, 40)}
+HORA = {"manha": (8, 0), "meio_dia": (12, 0), "noite": (18, 30), "madrugada": (23, 15)}
 # campanha a CPA 10: caro = 15, barato = 7,5
 CARO, BARATO = dict(custo=300.0, conv=20), dict(custo=300.0, conv=40)
 
@@ -67,7 +67,7 @@ def test_teto():
 
 
 @pytest.mark.parametrize("rodada,dentro,fora", [
-    ("meio_dia", (10, 30), (10, 29)), ("noite", (17, 30), (17, 29)), ("madrugada", (22, 30), (19, 11))])
+    ("meio_dia", (10, 30), (10, 29)), ("noite", (17, 30), (17, 29)), ("madrugada", (22, 30), (18, 31))])
 def test_mudanca_na_janela_para_a_rodada_inteira(rodada, dentro, fora):
     grupos = [g(0, **CARO), g(1, **BARATO)]
     d, aviso = um(rodada, grupos, [rc.Mudanca(em(*dentro), "fulano", "cpa", "c1")])
@@ -75,9 +75,17 @@ def test_mudanca_na_janela_para_a_rodada_inteira(rodada, dentro, fora):
     assert um(rodada, grupos, [rc.Mudanca(em(*fora), "fulano", "cpa", "c1")])[0].acao == "baixar"
 
 
-@pytest.mark.parametrize("rodada,ponte", [("noite", (19, 0)), ("madrugada", (23, 30))])
-def test_nao_corta_de_novo_depois_da_ponte(rodada, ponte):
-    assert um(rodada, [g()], [rc.Mudanca(em(*ponte), "trafego4", "cpa", "c1")])[0] is None
+@pytest.mark.parametrize("rodada,inicio,ponte", [("noite", (17, 30), (19, 0)), ("madrugada", (22, 30), (23, 30))])
+def test_roda_dentro_da_janela_da_ponte_com_folga(rodada, inicio, ponte):
+    """A ponte do Murilo só fica parada se a mudança do robô cair na janela dela e já aparecer no histórico."""
+    hora = em(*rc.RODADAS[rodada])
+    assert em(*inicio) < hora and em(*ponte) - hora >= dt.timedelta(minutes=15)
+
+
+def test_ajuste_do_murilo_por_cima_do_corte_fica_de_manha():
+    d = volta(g(0, alvo=5.2, **BOM), corte(quando=em(23, 15, dia=29)),
+              corte(antes=4.8, depois=5.2, quando=em(23, 25, dia=29)))
+    assert (d.acao, d.novo) == ("manter", 5.2)
 
 
 def test_travas_das_rodadas_de_comparacao():

@@ -4,10 +4,10 @@ Regra de origem: `CPA-4` (REGRAS_DECISAO no brabo-brain, Murilo, 29/12/26). Se a
 na janela da rodada, o robô não faz nada naquela conta. Se ninguém mexeu:
     manha     08h00  desfaz o corte automático da noite (combinado com o Michel, não está na CPA-4)
     meio_dia  12h00  grupo abaixo do CPA da campanha sobe 7%, acima baixa 8%   (janela desde 10h30)
-    noite     19h10  idem                                                      (janela desde 17h30)
-    madrugada 23h40  baixa 20% em todos os grupos                              (janela desde 22h30)
-19h10 e 23h40, e não 19h00 e 23h30: a ponte da máquina do Murilo roda na hora cheia e o histórico do Google demora até
-3 minutos. Dez minutos depois, a mudança dela aparece na janela e o robô não corta de novo.
+    noite     18h30  idem                                                      (janela desde 17h30)
+    madrugada 23h15  baixa 20% em todos os grupos                              (janela desde 22h30)
+A noite roda antes da ponte da máquina do Murilo (19h00 e 23h30): ela vê a mudança do robô no histórico do Google, que
+demora até 3 minutos, e não age. O Murilo confere e, se quiser, ajusta por cima. Não aproximar os horários dos dela.
 
 Volta das 8h, grupo a grupo: quem está bem, ou com menos de 15 conversões desde a 0h, volta ao CPA desejado de antes do
 corte; quem está caro volta com 8% a menos. Só desfaz corte com cara de automático (20%, ou parado no piso, das 23h às
@@ -34,7 +34,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 BRASILIA = dt.timezone(dt.timedelta(hours=-3))
 logger = logging.getLogger("etl.robo_cpa")
 
-RODADAS = {"manha": (8, 0), "meio_dia": (12, 0), "noite": (19, 10), "madrugada": (23, 40)}
+RODADAS = {"manha": (8, 0), "meio_dia": (12, 0), "noite": (18, 30), "madrugada": (23, 15)}
 JANELA_HUMANA = {"meio_dia": (10, 30), "noite": (17, 30), "madrugada": (22, 30)}
 PASSO_SOBE, PASSO_BAIXA, CORTE_MADRUGADA = 0.07, 0.08, 0.20   # CPA-4
 MIN_CONVERSOES = 15

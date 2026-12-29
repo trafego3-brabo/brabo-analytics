@@ -405,6 +405,9 @@ relacionados:
 > **Ações agendadas nos anúncios do Facebook (2026-11-05)**
 >
 >
+> **Robô de CPA desejado do Google (2026-12-29)**
+>
+>
 > **Comercial — motor de comissão, fase 1 (2026-11-06)**
 >
 >
@@ -3059,7 +3062,7 @@ Primeira fonte de dado do TikTok. App **Brabo-Analytics** aprovado no TikTok for
 - **`lancamento_codigo`:** `resolve_launch_code`, igual às outras plataformas. Distribuição com tag `[distribuição]` vira `DISTRIBUICAO-<EXPERT>`; Brabo Editora e a `[VV] Distribuição de Conteúdo Frio - 16.05.2025` (sem a tag) ficam NULL, como no Meta.
 - **Carga inicial (13/11/26):** mai/25 → 13/11/26, 2.788 linhas, R$ 91,6 mil. Lançamentos com TikTok: PES-JUN-25 (R$ 3,1 mil), PES-AGO-25 (R$ 11,9 mil), PES-JAN-26 (R$ 7,1 mil); o resto é distribuição (Ivan R$ 45,7 mil, Felipe R$ 4,0 mil, Mateus R$ 3,7 mil) e Brabo Editora.
 - **Leitura no painel** (`frontend/db_readers/ads_tiktok.py::read_tiktok` → `TikTokSummary`, chaves iguais às do `MetaSummary`: `por_etapa`, `por_temperatura_captacao/_prequali`, `por_conta`, `captacao_por_ad`, `preq_por_ad`). Entra em `_fetch_all_data` como `d["tiktok"]` (cache `tiktok::<ini>::<fim>`, recomputado pelo aviso do ETL via `LEITORES_POR_FONTE["tiktok_ads"]`). `leads` do TikTok = `conversions`. Onde aparece:
-  - `/captacao` e `/pre-qualificacao`: soma no investimento, nos leads, CPM e viu 25/50%; linha TikTok em "% de leads por campanha". ThruView **não** soma (TikTok não tem ThruPlay).
+  - `/captacao` e `/pre-qualificacao`: soma no investimento, nos leads, CPM e viu 25/50%; linha TikTok em "% de leads por campanha". ThruView **não** soma (TikTok não tem ThruPlay). Desde 29/12/26 o TikTok também entra em "Performance Diária por Plataforma" (colunas `tk_leads`/`tk_gasto`/`tk_cpl` de `read_daily_breakdown`, mesmo filtro por nome de campanha; o total do dia soma o TikTok, e com ele o "Dia a Dia" do debriefing) e em "Campanhas por Plataforma e Tipo" (bloco TikTok em `read_captacao_por_tipo`).
   - "KPIs x anterior" (`kpis_captacao_periodo_comparavel`): TikTok no investimento e nos leads do anterior (`leads_tiktok`).
   - `/verba`: `get_etapa`/`bucket_realizado`/`buckets_previsto_x_realizado` recebem `tiktok=`; bucket do wizard com plataforma `tiktok` passa a ter realizado.
   - Debriefing: investimento total (atual e anterior), fonte TikTok em "Leads por fonte", TikTok nas etapas e na pré-quali (`prequali_invest.tiktok`), top anúncios da pré-quali. `SNAPSHOT_VERSION` 21 → 22 e manifesto regravado.

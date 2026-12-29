@@ -566,7 +566,7 @@ def read_daily_breakdown(
     retorna o total geral na primeira lista e lista vazia na segunda.
     Cada lista contém dicts com: date, weekday, total_leads, total_gasto,
     meta_leads, meta_gasto, yt_leads, yt_gasto, search_leads, search_gasto,
-    pmax_leads, pmax_gasto, display_leads, display_gasto.
+    pmax_leads, pmax_gasto, display_leads, display_gasto, tk_leads, tk_gasto (TikTok).
     """
     code = _extract_launch_code(launch_folder_or_code)
     engine = _get_engine()
@@ -584,13 +584,21 @@ def read_daily_breakdown(
         text(f"SELECT date, campaign_name, SUM(cost) AS gasto, SUM(conversions) AS conv FROM google_ads_daily WHERE lancamento_codigo = :code {date_clause} GROUP BY date, campaign_name"),
         engine, params=params_base
     )
+    # TikTok (tiktok_ads_daily): lead = conversions, como em read_tiktok.
+    tiktok_df = pd.read_sql(
+        text(f"SELECT date, campaign_name, SUM(spend) AS gasto, SUM(conversions) AS leads FROM tiktok_ads_daily WHERE lancamento_codigo = :code {date_clause} GROUP BY date, campaign_name"),
+        engine, params=params_base
+    )
 
-    def _build_rows(mdf, gdf) -> list[dict]:
+    def _build_rows(mdf, gdf, tdf=None) -> list[dict]:
+        tdf = tdf if tdf is not None else pd.DataFrame(columns=["date", "campaign_name", "gasto", "leads"])
         all_dates: set = set()
         if not mdf.empty:
             all_dates |= set(mdf["date"])
         if not gdf.empty:
             all_dates |= set(gdf["date"])
+        if not tdf.empty:
+            all_dates |= set(tdf["date"])
         if not all_dates:
             return []
 
@@ -602,6 +610,13 @@ def read_daily_breakdown(
                     meta_by_date[d] = {"leads": 0.0, "gasto": 0.0}
                 meta_by_date[d]["leads"] += float(row["leads"] or 0)
                 meta_by_date[d]["gasto"] += float(row["gasto"] or 0)
+
+        tiktok_by_date: dict = {}
+        if not tdf.empty:
+            for _, row in tdf.iterrows():
+                t = tiktok_by_date.setdefault(row["date"], {"leads": 0.0, "gasto": 0.0})
+                t["leads"] += float(row["leads"] or 0)
+                t["gasto"] += float(row["gasto"] or 0)
 
         google_by_date: dict = {}
         if not gdf.empty:
@@ -622,8 +637,9 @@ def read_daily_breakdown(
             m = meta_by_date.get(d, {"leads": 0.0, "gasto": 0.0})
             g = google_by_date.get(d, _empty_g)
             g_yt = g["youtube"]; g_s = g["search"]; g_pm = g["pmax"]; g_d = g["display"]
-            total_leads = m["leads"] + g_yt["leads"] + g_s["leads"] + g_pm["leads"] + g_d["leads"]
-            total_gasto = m["gasto"] + g_yt["gasto"] + g_s["gasto"] + g_pm["gasto"] + g_d["gasto"]
+            tk = tiktok_by_date.get(d, {"leads": 0.0, "gasto": 0.0})
+            total_leads = m["leads"] + g_yt["leads"] + g_s["leads"] + g_pm["leads"] + g_d["leads"] + tk["leads"]
+            total_gasto = m["gasto"] + g_yt["gasto"] + g_s["gasto"] + g_pm["gasto"] + g_d["gasto"] + tk["gasto"]
             dt = d if hasattr(d, "weekday") else pd.Timestamp(d)
             rows.append({
                 "date": dt.strftime("%d/%m"),
@@ -640,6 +656,8 @@ def read_daily_breakdown(
                 "pmax_cpl": g_pm["gasto"] / g_pm["leads"] if g_pm["leads"] > 0 else 0.0,
                 "display_leads": g_d["leads"], "display_gasto": g_d["gasto"],
                 "display_cpl": g_d["gasto"] / g_d["leads"] if g_d["leads"] > 0 else 0.0,
+                "tk_leads": tk["leads"], "tk_gasto": tk["gasto"],
+                "tk_cpl": tk["gasto"] / tk["leads"] if tk["leads"] > 0 else 0.0,
             })
         return rows
 
@@ -653,11 +671,15 @@ def read_daily_breakdown(
     preq = filtro_pre_quali.strip() if filtro_pre_quali else ""
 
     if not capt and not preq:
-        return _build_rows(meta_df, google_df), []
+        return _build_rows(meta_df, google_df, tiktok_df), []
 
     meta_capt   = _filter_df(meta_df,   "campaign_name", capt)
     google_capt = _filter_df(google_df, "campaign_name", capt)
     meta_preq   = _filter_df(meta_df,   "campaign_name", preq)
     google_preq = _filter_df(google_df, "campaign_name", preq)
 
-    return _build_rows(meta_capt, google_capt), _build_rows(meta_preq, google_preq)
+    tiktok_capt = _filter_df(tiktok_df, "campaign_name", capt)
+    tiktok_preq = _filter_df(tiktok_df, "campaign_name", preq)
+
+    return (_build_rows(meta_capt, google_capt, tiktok_capt),
+            _build_rows(meta_preq, google_preq, tiktok_preq))

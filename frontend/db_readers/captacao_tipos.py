@@ -73,7 +73,8 @@ def montar_blocos(linhas_por_plataforma: dict[str, list[tuple[str, float, float]
 
 
 def read_captacao_por_tipo(launch_code: str) -> list[dict]:
-    """Blocos Facebook e YouTube da Captação do lançamento; lista vazia se nenhuma das duas tem gasto."""
+    """Blocos Facebook, YouTube e TikTok da Captação do lançamento; lista vazia se nenhuma tem gasto.
+    No TikTok o lead é `conversions` (o mesmo de read_tiktok)."""
     with _get_engine().connect() as conn:
         meta = conn.execute(text(
             "SELECT campaign_name, SUM(spend), SUM(leads) FROM meta_ads_daily "
@@ -81,6 +82,10 @@ def read_captacao_por_tipo(launch_code: str) -> list[dict]:
         google = conn.execute(text(
             "SELECT campaign_name, SUM(cost), SUM(conversions) FROM google_ads_daily "
             "WHERE lancamento_codigo = :c AND etapa = 'Captação' GROUP BY campaign_name"), {"c": launch_code}).fetchall()
-    dados = {"Facebook": [tuple(r) for r in meta], "YouTube": [tuple(r) for r in google]}
+        tiktok = conn.execute(text(
+            "SELECT campaign_name, SUM(spend), SUM(conversions) FROM tiktok_ads_daily "
+            "WHERE lancamento_codigo = :c AND etapa = 'Captação' GROUP BY campaign_name"), {"c": launch_code}).fetchall()
+    dados = {"Facebook": [tuple(r) for r in meta], "YouTube": [tuple(r) for r in google],
+             "TikTok": [tuple(r) for r in tiktok]}
     blocos = montar_blocos({k: v for k, v in dados.items() if v})
     return [b for b in blocos if b["total"]["gasto"] > 0]

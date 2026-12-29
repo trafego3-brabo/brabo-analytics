@@ -196,6 +196,7 @@
       {"nome": "GA Search",    "icone": "",                 "th": "th-search",  "bg": "#34A85308", "l": "search_leads",  "c": "search_cpl",  "g": "search_gasto",  "rot": "Conv.", "rcpl": "CPA", "td": "td-success"},
       {"nome": "GA P-Max",     "icone": "",                 "th": "th-pmax",    "bg": "#FBBC0508", "l": "pmax_leads",    "c": "pmax_cpl",    "g": "pmax_gasto",    "rot": "Conv.", "rcpl": "CPA", "td": ""},
       {"nome": "GA Display",   "icone": "",                 "th": "th-display", "bg": "#FF6D0008", "l": "display_leads", "c": "display_cpl", "g": "display_gasto", "rot": "Conv.", "rcpl": "CPA", "td": ""},
+      {"nome": "TikTok",       "icone": "ti-brand-tiktok",  "th": "th-dark",    "bg": "#00000008", "l": "tk_leads",      "c": "tk_cpl",      "g": "tk_gasto",      "rot": "Conv.", "rcpl": "CPA", "td": ""},
     ] %}
     {% set vis = [] %}
     {% for p in plats %}
@@ -471,7 +472,7 @@
             {% for b in tipos_campanha %}
             {% for r in b.linhas %}
             <tr{% if r.gasto == 0 %} style="color:var(--bs-ink-muted)"{% endif %}>
-              {% if loop.first %}<td class="td-bold" rowspan="{{ b.linhas | length + 1 }}" style="vertical-align:top">{{ plat_badge("Meta" if b.plataforma == "Facebook" else "Google") }} {{ b.plataforma }}</td>{% endif %}
+              {% if loop.first %}<td class="td-bold" rowspan="{{ b.linhas | length + 1 }}" style="vertical-align:top">{{ plat_badge({"Facebook": "Meta", "TikTok": "TikTok"}.get(b.plataforma, "Google")) }} {{ b.plataforma }}</td>{% endif %}
               <td class="td-bold">{{ r.tipo }}</td>
               <td style="text-align:right">{{ r.campanhas | num if r.campanhas else "–" }}</td>
               <td style="text-align:right">{{ r.gasto | brl if r.gasto else "–" }}</td>

@@ -1,0 +1,9 @@
+{
+  "descricao": "PI-JAN-27 captação: ativar as 3 [best-ads] do Google (AD174 e AD182) para valerem em 30/12. Início das campanhas já é 30/12 00h, então ativar às 23h50 só libera a veiculação à 00h; antes do job de verba das 00h05, que espera as [best-ads] ENABLED (PR 8). Pedido do Michel em 29/12/26.",
+  "executar_em": "2026-12-29T23:50",
+  "acoes": [
+    {"plataforma": "google", "conta": "6482320788", "id": "24675573480", "nome": "[GA][cadastro][captação][quente][best-ads][PI-JAN-27][30.12.26]", "status": "ENABLED"},
+    {"plataforma": "google", "conta": "6482320788", "id": "24686814370", "nome": "[GA][cadastro][captação][frio][best-ads][PI-JAN-27][30.12.26]", "status": "ENABLED"},
+    {"plataforma": "google", "conta": "6482320788", "id": "24675571584", "nome": "[GA][cadastro][captação][específico][best-ads][PI-JAN-27][30.12.26]", "status": "ENABLED"}
+  ]
+}

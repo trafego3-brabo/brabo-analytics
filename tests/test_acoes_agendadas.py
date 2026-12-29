@@ -77,3 +77,77 @@ def test_status_que_nao_pegou_vira_falha(tmp_path, monkeypatch):
 def test_pedido_do_repositorio_e_valido():
     for f in (aa.PASTA_IMAGEM).glob("*.json"):
         aa.ler_pedido(f)
+
+
+# ── Google: status de campanha ───────────────────────────────────────────────
+
+class GoogleFalso:
+    def __init__(self, campanhas, recusa=()):
+        self.c = {k: dict(v) for k, v in campanhas.items()}
+        self.recusa, self.mutacoes = set(recusa), []
+
+    def buscar(self, conta, gaql):
+        return [{"campaign": {"id": k, "name": v["nome"], "status": v["status"],
+                              "advertisingChannelType": v.get("tipo", "DEMAND_GEN")}} for k, v in self.c.items()]
+
+    def mutar(self, conta, recurso, ops):
+        for op in ops:
+            cid = op["update"]["resourceName"].rsplit("/", 1)[1]
+            self.mutacoes.append((cid, op["update"]["status"]))
+            if cid not in self.recusa:
+                self.c[cid]["status"] = op["update"]["status"]
+
+
+CONTA = "6482320788"
+
+
+def _g(**kw):
+    return {"plataforma": "google", "conta": CONTA, **kw}
+
+
+def test_google_valida_formato():
+    ok = [_g(id="24675573480", nome="X", status="ENABLED"), _g(campanhas_com=["[captação]", "[PI-JAN-27]"], status="PAUSED")]
+    for a in ok:
+        aa._validar_google(a)
+    ruins = [_g(id="24675573480", status="ENABLED"),                       # sem nome
+             _g(id="24675573480", nome="X", status="ACTIVE"),             # status do Meta
+             _g(campanhas_com=["[captação]"], status="ENABLED"),          # trecho só pausa
+             _g(campanhas_com=["ab"], status="PAUSED"),                   # trecho curto
+             {"plataforma": "google", "id": "24675573480", "nome": "X", "status": "PAUSED"}]  # sem conta
+    for a in ruins:
+        try:
+            aa._validar_google(a)
+        except ValueError:
+            continue
+        raise AssertionError(f"deveria recusar {a}")
+
+
+def test_google_ativa_por_id_e_confere_nome():
+    g = GoogleFalso({"1": {"nome": "best quente", "status": "PAUSED"}, "2": {"nome": "best frio", "status": "PAUSED"}})
+    falhas, n = aa.executar_google([_g(id="1", nome="best quente", status="ENABLED"),
+                                    _g(id="2", nome="nome errado", status="ENABLED")], g)
+    assert n == 1 and g.c["1"]["status"] == "ENABLED" and g.c["2"]["status"] == "PAUSED"
+    assert len(falhas) == 1 and "não mexi" in falhas[0]
+
+
+def test_google_pausa_por_trecho_so_as_ativas_e_nao_video():
+    g = GoogleFalso({
+        "1": {"nome": "[GA][cadastro][captação][quente][principal][PI-JAN-27]", "status": "ENABLED"},
+        "2": {"nome": "[GA][cadastro][captação][frio][best-ads][PI-JAN-27]", "status": "ENABLED"},
+        "3": {"nome": "[GA][cadastro][captação][frio][renovação][PI-JAN-27]", "status": "PAUSED"},
+        "4": {"nome": "[GA][pré-qualificação][frio][PI-JAN-27]", "status": "ENABLED"},
+        "5": {"nome": "[GA][cadastro][captação][video][PI-JAN-27]", "status": "ENABLED", "tipo": "VIDEO"},
+    })
+    falhas, n = aa.executar_google([_g(campanhas_com=["[Captação]", "[PI-JAN-27]"], status="PAUSED")], g)
+    assert n == 2 and sorted(c for c, _ in g.mutacoes) == ["1", "2"]
+    assert g.c["4"]["status"] == "ENABLED" and g.c["3"]["status"] == "PAUSED"
+    assert len(falhas) == 1 and "VIDEO" in falhas[0]
+
+
+def test_google_status_que_nao_pegou_vira_falha(tmp_path, monkeypatch):
+    monkeypatch.setattr(aa, "_executados", set())
+    _pasta(tmp_path, {"g.json": {"executar_em": "2026-12-29T23:50", "acoes": [_g(id="24675573480", nome="b", status="ENABLED")]}})
+    monkeypatch.setattr(aa, "PASTA_IMAGEM", tmp_path)
+    g = GoogleFalso({"24675573480": {"nome": "b", "status": "PAUSED"}}, recusa={"24675573480"})
+    r = aa.rodar_acoes(dt.datetime(2026, 12, 29, 23, 52, tzinfo=BR), baixar=False, google=g)
+    assert "status lido PAUSED" in r["falhas"][0]

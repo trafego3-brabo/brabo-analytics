@@ -4,7 +4,7 @@ python -m scripts.ajustar_verba_lista --arquivo plano.json --dry-run
 Depois da revisão humana, repetir com --confirmar ASSINATURA no lugar de --dry-run.
 --forcar ignora somente a data. Plano com aplicar_em (AAAA-MM-DD), total_aprovado
 do lote e campanhas com plataforma, conta, id, nome exato, valor e
-valor_atual em reais. Meta exige conta act_ e Google usa dígitos.
+valor_atual em reais. Meta exige conta act_; Google e TikTok usam dígitos.
 """
 from __future__ import annotations
 
@@ -29,12 +29,12 @@ def ler_plano(caminho: str | Path) -> dict:
     vistos = set()
     for c in camps:
         quem = f"{c.get('plataforma')}:{c.get('id')}"
-        if c.get("plataforma") not in ("meta", "google"):
+        if c.get("plataforma") not in ("meta", "google", "tiktok"):
             raise ValueError(f"{quem}: plataforma inválida")
         if not str(c.get("id", "")).isdigit():
             raise ValueError(f"{quem}: id inválido")
-        if c["plataforma"] == "google" and not str(c.get("conta", "")).isdigit():
-            raise ValueError(f"{quem}: Google exige 'conta'")
+        if c["plataforma"] in ("google", "tiktok") and not str(c.get("conta", "")).isdigit():
+            raise ValueError(f"{quem}: Google e TikTok exigem 'conta'")
         if not isinstance(c.get("valor"), (int, float)) or c["valor"] <= 0:
             raise ValueError(f"{quem}: valor inválido")
         if quem in vistos:
@@ -76,12 +76,14 @@ def main(argv: list[str] | None = None) -> int:
 
     from scripts.ads.google import Google
     from scripts.ads.meta import Meta
+    from scripts.ads.tiktok import TikTok
 
     from scripts.ads.verba import executar
     try:
         plataformas = {c["plataforma"] for c in plano["campanhas"]}
         executar(plano, Meta() if "meta" in plataformas else None,
-                 Google() if "google" in plataformas else None, args.confirmar)
+                 Google() if "google" in plataformas else None, args.confirmar,
+                 tiktok=TikTok() if "tiktok" in plataformas else None)
     except (ValueError, RuntimeError) as e:
         print(str(e) if type(e) in (ValueError, RuntimeError) else type(e).__name__, file=sys.stderr)
         return 1

@@ -2,14 +2,18 @@
 
 Regra de origem: `CPA-4` (REGRAS_DECISAO no brabo-brain, Murilo, 29/12/26). Se alguém do time já mexeu em CPA desejado
 na janela da rodada, o robô não faz nada naquela conta. Se ninguém mexeu:
-    manha     08h30  só sugestão (a regra não diz quanto mexer)
+    manha     08h00  desfaz o corte automático da noite (combinado com o Michel, não está na CPA-4)
     meio_dia  12h00  grupo abaixo do CPA da campanha sobe 7%, acima baixa 8%   (janela desde 10h30)
     noite     19h10  idem                                                      (janela desde 17h30)
     madrugada 23h40  baixa 20% em todos os grupos                              (janela desde 22h30)
 19h10 e 23h40, e não 19h00 e 23h30: a ponte da máquina do Murilo roda na hora cheia e o histórico do Google demora até
 3 minutos. Dez minutos depois, a mudança dela aparece na janela e o robô não corta de novo.
 
-Fora da regra, por segurança: piso e teto por produto (LIMITES), 15 conversões no mínimo para comparar, e não comparar
+Volta das 8h, grupo a grupo: quem está bem, ou com menos de 15 conversões desde a 0h, volta ao CPA desejado de antes do
+corte; quem está caro volta com 8% a menos. Só desfaz corte com cara de automático (20%, ou parado no piso, das 23h às
+24h). Mexida manual da noite e grupo alterado depois do corte ficam como estão.
+
+Fora da regra, por segurança: não sobe grupo com CPA acima de SUBIR_ATE; piso e teto por produto (LIMITES), 15 conversões no mínimo para comparar, e não comparar
 campanha com verba alterada há menos de 2h. Nunca mexe em verba, status, anúncio ou Facebook (Meta).
 
 Só grava com GOOGLE_CHAT_WEBHOOK_URL_ROBO_CPA configurada (ninguém fica sem saber); sem ela, só calcula e põe no log.
@@ -30,15 +34,16 @@ RAIZ = Path(__file__).resolve().parent.parent
 BRASILIA = dt.timezone(dt.timedelta(hours=-3))
 logger = logging.getLogger("etl.robo_cpa")
 
-RODADAS = {"manha": (8, 30), "meio_dia": (12, 0), "noite": (19, 10), "madrugada": (23, 40)}
-JANELA_HUMANA = {"manha": (7, 0), "meio_dia": (10, 30), "noite": (17, 30), "madrugada": (22, 30)}
-SO_SUGESTAO = {"manha"}
+RODADAS = {"manha": (8, 0), "meio_dia": (12, 0), "noite": (19, 10), "madrugada": (23, 40)}
+JANELA_HUMANA = {"meio_dia": (10, 30), "noite": (17, 30), "madrugada": (22, 30)}
 PASSO_SOBE, PASSO_BAIXA, CORTE_MADRUGADA = 0.07, 0.08, 0.20   # CPA-4
 MIN_CONVERSOES = 15
 DESCANSO_VERBA = dt.timedelta(hours=2)
 # (piso, teto) do CPA desejado por produto, em R$: faixa praticada em 2026. O piso segura cortes noturnos seguidos.
 # Produto fora desta lista (ex.: Black) não é alterado.
 LIMITES = {"PI": (4.0, 11.0), "PBB": (4.0, 13.0), "PBC": (4.0, 13.0), "PES": (7.0, 22.0)}
+# CPA máximo (R$) para o robô subir um grupo. PI: faixa proposta pelo Gustavo em 29/12/26. Sem valor = sem limite.
+SUBIR_ATE = {"PI": 9.0}
 LANCAMENTO = re.compile(r"\[((PI|PBB|PBC|PES)-[A-Z]{3}-\d{2})\]")
 MAX_CHAT = 3800                 # o Google Chat recusa mensagem acima de 4.096 caracteres
 
@@ -60,12 +65,15 @@ class Mudanca:
     quem: str
     tipo: str                   # "cpa" | "verba"
     campanha_id: str
+    grupo_id: str = ""          # vazio = mudança na campanha
+    antes: float | None = None
+    depois: float | None = None
 
 
 @dataclass
 class Decisao:
     grupo: Grupo
-    acao: str                   # "baixar" | "subir" | "manter"
+    acao: str                   # "baixar" | "subir" | "voltar" | "manter"
     novo: float
     motivo: str
     cpa: float | None = None
@@ -85,11 +93,26 @@ def _reais(micros) -> float | None:
     return int(micros) / 1e6 if micros not in (None, "", 0, "0") else None
 
 
-def janela(rodada: str, agora: dt.datetime) -> tuple[dt.datetime, dt.datetime]:
-    """Horas fechadas que contam para o CPA. De manhã, desde as 18h de ontem; nas outras, desde a 0h de hoje."""
+def janela(agora: dt.datetime) -> tuple[dt.datetime, dt.datetime]:
+    """Horas fechadas de hoje: o que conta para o CPA."""
     fim = agora.replace(minute=0, second=0, microsecond=0)
-    zero = fim.replace(hour=0)
-    return (zero - dt.timedelta(hours=6) if rodada == "manha" else zero), fim
+    return fim.replace(hour=0), fim
+
+
+def corte_da_noite(g: Grupo, mudancas: list[Mudanca], agora: dt.datetime, piso: float) -> tuple[Mudanca | None, str]:
+    """(corte automático a desfazer, motivo para não desfazer)."""
+    zero = agora.replace(hour=0, minute=0, second=0, microsecond=0)
+    do_grupo = sorted((m for m in mudancas if m.tipo == "cpa" and m.campanha_id == g.campanha_id
+                       and m.grupo_id in ("", g.id)), key=lambda m: m.quando)
+    cortes = [m for m in do_grupo if m.grupo_id and m.antes and m.depois and zero - dt.timedelta(hours=1) <= m.quando < zero
+              and (abs(m.depois / m.antes - (1 - CORTE_MADRUGADA)) <= 0.01
+                   or (abs(m.depois - piso) < 0.001 and m.antes * (1 - CORTE_MADRUGADA) < piso < m.antes))]
+    if not cortes:
+        return None, "sem corte automático ontem à noite"
+    corte = cortes[-1]
+    if do_grupo[-1] is not corte or abs(g.alvo - corte.depois) > 0.001:
+        return None, "CPA desejado mudou depois do corte"
+    return corte, ""
 
 
 def quem_mexeu(rodada: str, mudancas: list[Mudanca], agora: dt.datetime) -> str:
@@ -101,7 +124,8 @@ def quem_mexeu(rodada: str, mudancas: list[Mudanca], agora: dt.datetime) -> str:
 
 def decidir(rodada: str, grupos: list[Grupo], mudancas: list[Mudanca], agora: dt.datetime) -> tuple[list[Decisao], str]:
     """Aplica a CPA-4. Devolve (decisões, aviso da rodada). Não fala com nenhuma plataforma."""
-    quem = quem_mexeu(rodada, mudancas, agora)
+    # De manhã a conferência é por grupo: um ajuste isolado não pode deixar os outros presos no corte da noite.
+    quem = "" if rodada == "manha" else quem_mexeu(rodada, mudancas, agora)
     if quem:
         return [], f"Otimização já feita por {quem} nesta janela. O robô não mexeu."
 
@@ -124,6 +148,24 @@ def decidir(rodada: str, grupos: list[Grupo], mudancas: list[Mudanca], agora: dt
             manter("produto sem piso e teto definidos")
             continue
         piso, teto = LIMITES[lanc.group(2)]
+        subir_ate = SUBIR_ATE.get(lanc.group(2), float("inf"))
+        if rodada == "manha":
+            corte, impede = corte_da_noite(g, mudancas, agora, piso)
+            if not corte:
+                manter(impede)
+                continue
+            if g.conv < MIN_CONVERSOES:
+                novo, motivo = corte.antes, f"menos de {MIN_CONVERSOES} conversões; volta ao valor de antes"
+            elif cpa > cpa_c * 1.005 or cpa > subir_ate:
+                novo, motivo = corte.antes * (1 - PASSO_BAIXA), "caro; volta com 8% a menos"
+            else:
+                novo, motivo = corte.antes, "volta ao valor de antes"
+            novo = round(min(max(novo, piso), teto), 2)
+            if novo <= g.alvo:
+                manter("já no valor da volta")
+            else:
+                saida.append(Decisao(g, "voltar", novo, motivo, cpa, cpa_c))
+            continue
         if rodada == "madrugada":
             fator, motivo = 1 - CORTE_MADRUGADA, "freio da madrugada"
         elif g.campanha_id in verba_recente:
@@ -137,6 +179,9 @@ def decidir(rodada: str, grupos: list[Grupo], mudancas: list[Mudanca], agora: dt
             continue
         elif cpa > cpa_c:
             fator, motivo = 1 - PASSO_BAIXA, f"{cpa / cpa_c - 1:.0%} acima da campanha"
+        elif cpa > subir_ate:
+            manter(f"abaixo da campanha, mas com CPA acima de {_rs(subir_ate)}")
+            continue
         else:
             fator, motivo = 1 + PASSO_SOBE, f"{1 - cpa / cpa_c:.0%} abaixo da campanha"
 
@@ -187,6 +232,7 @@ def ler_mudancas(buscar, conta: str, agora: dt.datetime) -> list[Mudanca]:
     saida = []
     for x in buscar(conta, "SELECT change_event.change_date_time, change_event.user_email, "
                            "change_event.change_resource_type, change_event.changed_fields, "
+                           "change_event.old_resource, change_event.new_resource, change_event.ad_group, "
                            "campaign.id FROM change_event "
                            f"WHERE change_event.change_date_time BETWEEN '{ontem:%Y-%m-%d}' AND '{amanha:%Y-%m-%d}' "
                            "AND change_event.change_resource_type IN ('CAMPAIGN', 'AD_GROUP', 'CAMPAIGN_BUDGET') "
@@ -196,9 +242,14 @@ def ler_mudancas(buscar, conta: str, agora: dt.datetime) -> list[Mudanca]:
         tipo = "cpa" if "targetcpa" in campos else "verba" if "amountmicros" in campos else None
         if not tipo:
             continue
+
+        def alvo(lado):
+            return _reais(((e.get(lado) or {}).get("adGroup") or {}).get("targetCpaMicros"))
+
         saida.append(Mudanca(
             dt.datetime.fromisoformat(e["changeDateTime"][:19]).replace(tzinfo=BRASILIA),
-            e.get("userEmail", "?").split("@")[0], tipo, x.get("campaign", {}).get("id", "")))
+            e.get("userEmail", "?").split("@")[0], tipo, x.get("campaign", {}).get("id", ""),
+            e.get("adGroup", "").split("/")[-1], alvo("oldResource"), alvo("newResource")))
     return saida
 
 
@@ -263,8 +314,8 @@ def enviar_chat(texto: str) -> bool:
     return True
 
 
-def pode_aplicar(rodada: str) -> bool:
-    return (rodada not in SO_SUGESTAO and os.environ.get("ROBO_CPA_MODO", "aplicar") == "aplicar"
+def pode_aplicar() -> bool:
+    return (os.environ.get("ROBO_CPA_MODO", "aplicar") == "aplicar"
             and bool(os.environ.get("GOOGLE_CHAT_WEBHOOK_URL_ROBO_CPA")))
 
 
@@ -281,8 +332,8 @@ def rodar(rodada: str, agora: dt.datetime | None = None, google=None, enviar=env
         from scripts.ads.google import Google
         google = Google()
     agora = agora or dt.datetime.now(BRASILIA)
-    aplicar = pode_aplicar(rodada) if aplicar is None else aplicar and rodada not in SO_SUGESTAO
-    ini, fim = janela(rodada, agora)
+    aplicar = pode_aplicar() if aplicar is None else aplicar
+    ini, fim = janela(agora)
     mensagens, erros = [], []
     for conta in P.GOOGLE_CONTAS.values():
         try:

@@ -13,7 +13,7 @@ import robo_cpa as rc  # noqa: E402
 from scripts.ads.google import Google  # noqa: E402
 
 CAMP = "[GA][cadastro][captação][quente][principal][PI-JAN-27][28.12.26]"
-HORA = {"manha": (8, 30), "meio_dia": (12, 0), "noite": (19, 10), "madrugada": (23, 40)}
+HORA = {"manha": (8, 0), "meio_dia": (12, 0), "noite": (19, 10), "madrugada": (23, 40)}
 # campanha a CPA 10: caro = 15, barato = 7,5
 CARO, BARATO = dict(custo=300.0, conv=20), dict(custo=300.0, conv=40)
 
@@ -37,7 +37,7 @@ def um(rodada, grupos, mudancas=()):
     return ds[0] if ds else None, aviso
 
 
-@pytest.mark.parametrize("rodada", ["manha", "meio_dia", "noite"])
+@pytest.mark.parametrize("rodada", ["meio_dia", "noite"])
 def test_acima_baixa_8_e_abaixo_sobe_7(rodada):
     assert (um(rodada, [g(0, **CARO), g(1, **BARATO)])[0].novo) == 5.52
     assert (um(rodada, [g(0, **BARATO), g(1, **CARO)])[0].novo) == 6.42
@@ -89,8 +89,64 @@ def test_travas_das_rodadas_de_comparacao():
 
 
 def test_janela_do_cpa_so_tem_hora_fechada():
-    assert rc.janela("noite", em(19, 10)) == (em(0), em(19))
-    assert rc.janela("manha", em(8, 30)) == (em(18, dia=29), em(8))
+    assert rc.janela(em(19, 10)) == (em(0), em(19))
+
+
+def corte(i=0, antes=6.0, depois=4.8, quando=None):
+    return rc.Mudanca(quando or em(23, 40, dia=29), "trafego4", "cpa", "c1", str(i), antes, depois)
+
+
+def volta(grupo, *mudancas, outro=None):
+    return um("manha", [grupo, *([outro] if outro else [])], mudancas)[0]
+
+
+# campanha a CPA 6: bom = 5, caro = 7,5
+BOM, RUIM = dict(custo=150.0, conv=30), dict(custo=150.0, conv=20)
+
+
+def test_volta_das_8h():
+    d = volta(g(0, alvo=4.8, **BOM), corte(), outro=g(1, **RUIM))
+    assert (d.acao, d.novo) == ("voltar", 6.0)
+    assert volta(g(0, alvo=4.8, **RUIM), corte(), outro=g(1, **BOM)).novo == 5.52
+    assert volta(g(0, alvo=4.8, custo=300, conv=14), corte()).novo == 6.0     # pouca entrega: volta inteiro
+    assert volta(g(0, alvo=4.8, custo=0, conv=0), corte()).novo == 6.0
+    assert volta(g(0, alvo=4.8, custo=200, conv=20), corte()).novo == 5.52    # CPA 10, acima de R$ 9
+
+
+def test_volta_reconhece_corte_que_parou_no_piso():
+    assert volta(g(0, alvo=4.0, **BOM), corte(antes=4.8, depois=4.0), outro=g(1, **RUIM)).novo == 4.8
+    assert volta(g(0, alvo=4.0, **RUIM), corte(antes=4.2, depois=4.0), outro=g(1, **BOM)).acao == "manter"
+
+
+def test_volta_nao_desfaz_mexida_de_gente_nem_repete():
+    grupo = g(0, alvo=4.8, **BOM)
+    assert volta(grupo).acao == "manter"
+    assert volta(g(0, alvo=5.5, **BOM), corte(depois=5.5)).acao == "manter"                       # corte manual de 8%
+    assert volta(grupo, corte(quando=em(18, dia=29))).acao == "manter"                            # fora da noite
+    assert volta(grupo, corte(), corte(antes=4.8, depois=5.0, quando=em(7))).acao == "manter"     # mexeram depois
+    assert volta(g(0, alvo=6.0, **BOM), corte(), corte(antes=4.8, depois=6.0, quando=em(8))).acao == "manter"
+    assert volta(grupo, corte(), rc.Mudanca(em(7), "x", "cpa", "c1")).acao == "manter"            # na campanha
+
+
+def test_ajuste_em_um_grupo_nao_prende_os_outros_no_corte():
+    ds, _ = rc.decidir("manha", [g(0, alvo=5.0, **BOM), g(1, alvo=4.8, **BOM)],
+                       [corte(0), corte(1), corte(0, 4.8, 5.0, em(7))], em(8))
+    assert [d.acao for d in ds] == ["manter", "voltar"]
+
+
+def test_corte_e_volta_nao_acumulam():
+    alvo = 6.0
+    for _ in range(5):
+        cortado = um("madrugada", [g(alvo=alvo)])[0].novo
+        alvo = volta(g(0, alvo=cortado, **BOM), corte(antes=alvo, depois=cortado), outro=g(1, **RUIM)).novo
+    assert alvo == 6.0
+
+
+def test_nao_sobe_grupo_do_pi_acima_de_9():
+    d, _ = um("noite", [g(0, custo=200, conv=20), g(1, custo=300, conv=20)])
+    assert d.acao == "manter" and "R$ 9,00" in d.motivo
+    pes = CAMP.replace("PI-JAN-27", "PES-JAN-27")
+    assert um("noite", [g(0, alvo=12, custo=200, conv=20, camp=pes), g(1, custo=300, conv=20, camp=pes)])[0].acao == "subir"
 
 
 class GoogleFalso(Google):
@@ -135,6 +191,16 @@ def test_grava_simula_antes_rele_e_so_toca_no_cpa(monkeypatch):
     assert len(enviados) == 1 and "2 grupo(s) alterado(s)" in enviados[0]
 
 
+def test_historico_do_google_traz_antes_e_depois():
+    def buscar(conta, gaql):
+        return [{"campaign": {"id": "c1"}, "changeEvent": {
+            "changeDateTime": "2026-12-29 23:40:09.5", "userEmail": "trafego4@x", "changedFields": "targetCpaMicros",
+            "adGroup": "customers/1/adGroups/0", "oldResource": {"adGroup": {"targetCpaMicros": "6000000"}},
+            "newResource": {"adGroup": {"targetCpaMicros": "4800000"}}}}]
+    m, = rc.ler_mudancas(buscar, "1", em(8))
+    assert (m.grupo_id, m.antes, m.depois) == ("0", 6.0, 4.8)
+
+
 def test_segunda_rodada_na_mesma_janela_nao_grava():
     api, enviados = GoogleFalso(mexida="2026-12-30 19:10:20.1"), []
     rc.rodar("noite", em(19, 12), api, enviados.append, aplicar=True)
@@ -142,7 +208,7 @@ def test_segunda_rodada_na_mesma_janela_nao_grava():
 
 
 @pytest.mark.parametrize("rodada,var,valor", [
-    ("noite", "GOOGLE_CHAT_WEBHOOK_URL_ROBO_CPA", ""), ("noite", "ROBO_CPA_MODO", "sugestao"), ("manha", "X", "1")])
+    ("noite", "GOOGLE_CHAT_WEBHOOK_URL_ROBO_CPA", ""), ("noite", "ROBO_CPA_MODO", "sugestao"), ("manha", "ROBO_CPA_MODO", "sugestao")])
 def test_quando_nao_pode_gravar(monkeypatch, rodada, var, valor):
     monkeypatch.setenv("GOOGLE_CHAT_WEBHOOK_URL_ROBO_CPA", "x")
     monkeypatch.setenv(var, valor)

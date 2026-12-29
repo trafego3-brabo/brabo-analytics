@@ -527,7 +527,7 @@ def main() -> None:
         id="acoes_agendadas",
         name="Ações agendadas nos anúncios (5 min)",
     )
-    # Robô de CPA desejado do Google: 4 rodadas da regra CPA-4 (a de 8h30 só sugere).
+    # Robô de CPA desejado do Google: 4 rodadas da regra CPA-4 e a volta das 8h.
     from robo_cpa import RODADAS
     for rodada, (hora, minuto) in RODADAS.items():
         scheduler.add_job(

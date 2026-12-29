@@ -1,0 +1,7 @@
+{
+  "descricao": "PI-JAN-27: fim da captação às 18h de 11/01/27. Pausa TODAS as campanhas do Google ativas com [captação] e [PI-JAN-27] no nome, inclusive renovações criadas depois deste pedido (o fim delas no Google é 23h59). Facebook (Meta) e TikTok não precisam: os conjuntos terminam sozinhos às 18h (Meta end_time 18:00 -03; TikTok 21:00 UTC). Pedido do Michel em 29/12/26.",
+  "executar_em": "2027-01-11T18:00",
+  "acoes": [
+    {"plataforma": "google", "conta": "6482320788", "campanhas_com": ["[captação]", "[PI-JAN-27]"], "status": "PAUSED"}
+  ]
+}

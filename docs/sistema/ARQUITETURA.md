@@ -2773,13 +2773,23 @@ Job `acoes_agendadas` do `etl/scheduler.py` (a cada 5 min) → `etl/acoes_agenda
 - Valida antes de chamar a plataforma: id numérico, status PAUSED/ACTIVE, até 300 ações. Google fica fora de propósito ("nada automático no Google"; campanha VIDEO nem aceita mutação por API). Status não cascateia: listar o nível que se quer.
 - 1º uso: `PI-NOV-26-pausar-AD304-2026-11-05-22h.json` (13 anúncios do AD304, 05/11 22h).
 
-## Robô de CPA desejado do Google, modo sugestão (2026-12-29)
+## Robô de CPA desejado do Google (2026-12-29)
 
-Jobs `robo_cpa_*` do `etl/scheduler.py` (8h30, 11h30, 18h30 e 23h30, hora de Brasília) → `etl/robo_cpa.py`: leem as campanhas `[captação]` Demand Gen com CPA desejado nas contas de `GOOGLE_CONTAS`, aplicam a regra `CPA-4` do brabo-brain e mandam a sugestão de antes/depois por grupo de anúncios no Google Chat. **Não alteram nada no Google**: o módulo só recebe a função de leitura (`buscar`), e um teste impede a entrada de código de escrita. Quem decide e aplica é o time.
+Jobs `robo_cpa_*` do `etl/scheduler.py` → `etl/robo_cpa.py`: mudam o CPA desejado dos grupos das campanhas `[cadastro][captação]` Demand Gen, nas contas de `GOOGLE_CONTAS`, pela regra `CPA-4` do brabo-brain, e avisam no Google Chat com o antes e o depois. Se alguém já mudou um CPA desejado na janela da rodada, o robô não faz nada naquela conta.
 
-Travas além da `CPA-4`: variação máxima de 15% por grupo no dia (contada do alvo que valia à 0h), piso e teto por produto (`LIMITES`), mínimo de 15 conversões, 2h de descanso depois de mudança de CPA ou de verba, 1 em cada 3 grupos parado para comparação, e nenhuma sugestão de subir às 8h30 e às 18h30. O CPA usado é o informado pelo Google, não o do cadastro real.
+| Rodada | Janela conferida | O que faz |
+|---|---|---|
+| 8h30 | desde 7h | só sugere (a regra não diz quanto mexer) |
+| 12h00 | desde 10h30 | grupo abaixo do CPA da campanha sobe 7%, acima baixa 8% |
+| 19h10 | desde 17h30 | igual à de 12h |
+| 23h40 | desde 22h30 | baixa 20% em todos os grupos |
 
-Variáveis do scheduler: `GOOGLE_CHAT_WEBHOOK_URL_ROBO_CPA` (espaço que recebe; sem ela a sugestão sai só no log) e `ROBO_CPA_DESLIGADO=1` (desliga). Prévia no terminal, sem enviar: `python etl/robo_cpa.py meio_dia`.
+- **Por que 19h10 e 23h40:** a ponte da máquina do Murilo roda às 19h00 e 23h30, e o histórico do Google demora até 3 minutos. Dez minutos depois, o robô enxerga a mudança dela e não corta de novo.
+- **Travas:** piso e teto por produto (`LIMITES`; produto fora da lista não é alterado). Nas rodadas de comparação, mínimo de 15 conversões e nenhuma mudança de verba da campanha nas últimas 2h.
+- **Gravação:** `Google.definir_cpa_grupos` confere se o alvo ainda é o lido, simula (`validateOnly`), grava uma vez e relê. Só toca em `target_cpa_micros`. O antes e o depois vão para o log antes de gravar.
+- **Variáveis do scheduler:** `GOOGLE_CHAT_WEBHOOK_URL_ROBO_CPA` (sem ela o robô não grava, só calcula no log), `ROBO_CPA_MODO=sugestao` (volta a só sugerir) e `ROBO_CPA_DESLIGADO=1` (desliga).
+- **Prévia no terminal, sem gravar nem enviar:** `python etl/robo_cpa.py noite`.
+- O CPA usado é o informado pelo Google, não o do cadastro real. O registro no diário da etapa ainda é manual.
 
 ## Comercial — motor de comissão, fase 1 (2026-11-06)
 

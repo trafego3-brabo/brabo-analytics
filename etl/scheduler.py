@@ -306,14 +306,14 @@ def rodar_acoes_agendadas() -> None:
 
 
 def rodar_robo_cpa(rodada: str) -> None:
-    """Sugestão de CPA desejado do Google (regra CPA-4) no Google Chat. Só leitura. Ver etl/robo_cpa.py."""
+    """Muda o CPA desejado do Google pela regra CPA-4 e avisa no Google Chat. Ver etl/robo_cpa.py."""
     try:
         from robo_cpa import rodar
         mensagens = rodar(rodada)
     except Exception as exc:
         import traceback
         logger.error("Robô de CPA (%s): falhou: %s", rodada, exc)
-        enviar_alerta_webhook(f"Robô de CPA ({rodada}) falhou. Nada foi alterado no Google.", traceback.format_exc())
+        enviar_alerta_webhook(f"Robô de CPA ({rodada}) falhou. Conferir os CPAs desejados na conta.", traceback.format_exc())
         return
     logger.info("Robô de CPA (%s): %s\n%s", rodada, f"{len(mensagens)} mensagem(ns)", "\n\n".join(mensagens))
 
@@ -527,9 +527,9 @@ def main() -> None:
         id="acoes_agendadas",
         name="Ações agendadas nos anúncios (5 min)",
     )
-    # Robô de CPA desejado do Google, em modo sugestão (não altera nada): 4 rodadas da regra CPA-4.
-    for rodada, (hora, minuto) in {"manha": (8, 30), "meio_dia": (11, 30), "noite": (18, 30),
-                                   "madrugada": (23, 30)}.items():
+    # Robô de CPA desejado do Google: 4 rodadas da regra CPA-4 (a de 8h30 só sugere).
+    from robo_cpa import RODADAS
+    for rodada, (hora, minuto) in RODADAS.items():
         scheduler.add_job(
             rodar_robo_cpa,
             args=[rodada],
@@ -537,9 +537,9 @@ def main() -> None:
             hour=hora,
             minute=minuto,
             coalesce=True,
-            misfire_grace_time=900,
+            misfire_grace_time=600,
             id=f"robo_cpa_{rodada}",
-            name=f"Robô de CPA, sugestão ({hora:02d}h{minuto:02d})",
+            name=f"Robô de CPA ({hora:02d}h{minuto:02d})",
         )
     scheduler.add_job(
         _catch_up_verba,

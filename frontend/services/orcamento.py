@@ -338,6 +338,21 @@ def publico_por_dia(code: str, cfg: dict | None, etapa_nome: str) -> dict:
             key = (r["date"].strftime("%d/%m"), "google", r["temperatura"])
             gasto_por_chave[key] = gasto_por_chave.get(key, 0.0) + float(r["cost"])
 
+    # TikTok: etapa/temperatura já vêm classificadas em tiktok_ads_daily (ETL). Sem público de TikTok
+    # no wizard, o gasto entra num público extra "TikTok" (sem previsto), para o realizado do dia fechar.
+    tiktok_df = pd.read_sql(
+        text("SELECT date, temperatura, spend FROM tiktok_ads_daily WHERE lancamento_codigo = :code "
+             "AND etapa = :etapa AND date BETWEEN :start AND :end"),
+        engine, params={"code": code, "etapa": etapa_nome, "start": start, "end": end},
+    )
+    buckets = list(buckets)
+    if not tiktok_df.empty:
+        for _, r in tiktok_df.groupby(["date", "temperatura"])["spend"].sum().reset_index().iterrows():
+            key = (r["date"].strftime("%d/%m"), "tiktok", r["temperatura"])
+            gasto_por_chave[key] = gasto_por_chave.get(key, 0.0) + float(r["spend"])
+        if not any(b.get("plataforma") == "tiktok" for b in buckets):
+            buckets.append({"nome": "TikTok", "plataforma": "tiktok", "_todas_temperaturas": True})
+
     try:
         d0 = _date.fromisoformat(str(start))
         d1 = _date.fromisoformat(str(end))
@@ -352,8 +367,12 @@ def publico_por_dia(code: str, cfg: dict | None, etapa_nome: str) -> dict:
         data_str = d.strftime("%d/%m")
         publicos = {}
         for b in buckets:
-            temp = _temperatura_de_bucket(b.get("nome", ""))
-            gasto = gasto_por_chave.get((data_str, b.get("plataforma"), temp), 0.0)
+            if b.get("_todas_temperaturas"):
+                gasto = sum(v for (ds, plat, _t), v in gasto_por_chave.items()
+                            if ds == data_str and plat == b.get("plataforma"))
+            else:
+                temp = _temperatura_de_bucket(b.get("nome", ""))
+                gasto = gasto_por_chave.get((data_str, b.get("plataforma"), temp), 0.0)
             publicos[b.get("nome")] = gasto
             totais[b.get("nome")] += gasto
         dias.append({"data": d.isoformat(), "data_str": data_str, "publicos": publicos})
@@ -383,7 +402,9 @@ def combinar_previsto_realizado(previsto: dict, realizado: dict) -> dict:
     com_percentuais aplicado) numa estrutura única, pra renderizar uma só
     tabela "Verba Diária — Previsto × Realizado" em vez de duas tabelas
     separadas."""
-    buckets = previsto.get("buckets") or realizado.get("buckets") or []
+    # Públicos do previsto primeiro; os que só existem no realizado (ex.: "TikTok" sem previsto) vão no fim.
+    buckets = list(previsto.get("buckets") or [])
+    buckets += [b for b in (realizado.get("buckets") or []) if b not in buckets]
     dias_prev = {d["data_str"]: d for d in (previsto.get("dias") or [])}
     dias_real = {d["data_str"]: d for d in (realizado.get("dias") or [])}
     labels = list(dias_prev.keys()) or list(dias_real.keys())

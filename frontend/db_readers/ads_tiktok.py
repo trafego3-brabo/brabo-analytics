@@ -52,7 +52,9 @@ class TikTokSummary:
 
 def _vazio() -> dict:
     return {"gasto": 0.0, "custo": 0.0, "leads": 0, "impressoes": 0, "cliques": 0, "alcance": 0,
-            "views_2s": 0, "views_6s": 0, "views_25": 0, "views_50": 0, "views_100": 0, "plays": 0}
+            "views_2s": 0, "views_6s": 0, "views_25": 0, "views_50": 0, "views_75": 0, "views_100": 0, "plays": 0,
+            "curtidas": 0, "comentarios": 0, "compartilhamentos": 0, "seguidores": 0, "visitas_perfil": 0,
+            "_tempo_x_plays": 0.0}
 
 
 def _somar(d: dict, r: Any) -> None:
@@ -68,7 +70,15 @@ def _somar(d: dict, r: Any) -> None:
     d["views_6s"] += int(r.video_views_6s or 0)
     d["views_25"] += int(r.video_views_25 or 0)
     d["views_50"] += int(r.video_views_50 or 0)
+    d["views_75"] += int(r.video_views_75 or 0)
     d["views_100"] += int(r.video_views_100 or 0)
+    d["curtidas"] += int(r.likes or 0)
+    d["comentarios"] += int(r.comments or 0)
+    d["compartilhamentos"] += int(r.shares or 0)
+    d["seguidores"] += int(r.follows or 0)
+    d["visitas_perfil"] += int(r.profile_visits or 0)
+    # Tempo médio da API é por anúncio-dia: soma ponderada pelos plays do dia.
+    d["_tempo_x_plays"] += float(r.video_avg_time_watched or 0) * int(r.video_plays or 0)
 
 
 def _derivadas(d: dict) -> dict:
@@ -81,6 +91,12 @@ def _derivadas(d: dict) -> dict:
     d["custo_view_6s"] = d["gasto"] / d["views_6s"] if d["views_6s"] else 0.0
     # Chaves com o nome que os blocos de pré-quali do Meta/Google usam.
     d["thruplays"] = d["views_6s"]
+    # Retenção (Captação): frequência pelo alcance diário somado, como no Meta; % de 25/50/75/100
+    # sobre os plays (o TikTok entrega a curva por play, como o Google por visualização).
+    d["frequencia"] = d["impressoes"] / d["alcance"] if d["alcance"] else 0.0
+    d["tempo_medio"] = d["_tempo_x_plays"] / d["plays"] if d["plays"] else 0.0
+    for q in ("25", "50", "75", "100"):
+        d[f"pct_views_{q}"] = d[f"views_{q}"] / d["plays"] * 100 if d["plays"] else 0.0
     return d
 
 

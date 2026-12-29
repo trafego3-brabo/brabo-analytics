@@ -10,7 +10,7 @@
       "id": "120249511132300014",
       "nome": "[MA][cadastro][captação][quente][principal][PI-JAN-27][28.12.26]",
       "valor": 11194.6,
-      "valor_atual": 21261.0,
+      "valor_atual": 17000.0,
       "status": "ACTIVE"
     },
     {
@@ -118,7 +118,7 @@
       "id": "24668132338",
       "nome": "[GA][cadastro][captação][quente][principal][PI-JAN-27][28.12.26]",
       "valor": 12368.85,
-      "valor_atual": 23491.0,
+      "valor_atual": 16000.0,
       "status": "ENABLED",
       "orcamento_id": "customers/6482320788/campaignBudgets/16192483901"
     },
@@ -128,7 +128,7 @@
       "id": "24656847252",
       "nome": "[GA][cadastro][captação][quente][potencial][PI-JAN-27][28.12.26]",
       "valor": 3092.18,
-      "valor_atual": 5873.0,
+      "valor_atual": 7500.0,
       "status": "ENABLED",
       "orcamento_id": "customers/6482320788/campaignBudgets/16202333416"
     },
@@ -158,7 +158,7 @@
       "id": "24661616567",
       "nome": "[GA][cadastro][captação][específico][principal][PI-JAN-27][28.12.26]",
       "valor": 13437.77,
-      "valor_atual": 25521.0,
+      "valor_atual": 18000.0,
       "status": "ENABLED",
       "orcamento_id": "customers/6482320788/campaignBudgets/16192491338"
     },
@@ -173,5 +173,5 @@
       "orcamento_id": "customers/6482320788/campaignBudgets/16192494710"
     }
   ],
-  "confirmacao_previa": "651149aa8671acdd003f468bd72b2f71114ec3946f6a1eac065a6199102216f1"
+  "confirmacao_previa": "361389cf861b2fd2879ac2513c3483295e55a2f8bffa5aaa92524002d2aca2f9"
 }

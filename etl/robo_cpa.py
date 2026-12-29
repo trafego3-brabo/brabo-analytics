@@ -5,7 +5,7 @@ na janela da rodada, o robô não faz nada naquela conta. Se ninguém mexeu:
     manha     08h00  desfaz o corte automático da noite (combinado com o Michel, não está na CPA-4)
     meio_dia  12h00  grupo abaixo do CPA da campanha sobe 7%, acima baixa 8%   (janela desde 10h30)
     noite     18h30  idem                                                      (janela desde 17h30)
-    madrugada 23h15  baixa 20% em todos os grupos                              (janela desde 22h30)
+    madrugada 23h00  baixa 20% em todos os grupos                              (janela desde 22h30)
 A noite roda antes da ponte da máquina do Murilo (19h00 e 23h30): ela vê a mudança do robô no histórico do Google, que
 demora até 3 minutos, e não age. O Murilo confere e, se quiser, ajusta por cima. Não aproximar os horários dos dela.
 
@@ -34,7 +34,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 BRASILIA = dt.timezone(dt.timedelta(hours=-3))
 logger = logging.getLogger("etl.robo_cpa")
 
-RODADAS = {"manha": (8, 0), "meio_dia": (12, 0), "noite": (18, 30), "madrugada": (23, 15)}
+RODADAS = {"manha": (8, 0), "meio_dia": (12, 0), "noite": (18, 30), "madrugada": (23, 0)}
 JANELA_HUMANA = {"meio_dia": (10, 30), "noite": (17, 30), "madrugada": (22, 30)}
 PASSO_SOBE, PASSO_BAIXA, CORTE_MADRUGADA = 0.07, 0.08, 0.20   # CPA-4
 MIN_CONVERSOES = 15
@@ -102,9 +102,10 @@ def janela(agora: dt.datetime) -> tuple[dt.datetime, dt.datetime]:
 def corte_da_noite(g: Grupo, mudancas: list[Mudanca], agora: dt.datetime, piso: float) -> tuple[Mudanca | None, str]:
     """(corte automático a desfazer, motivo para não desfazer)."""
     zero = agora.replace(hour=0, minute=0, second=0, microsecond=0)
+    # 65 min antes da meia-noite: a rodada das 23h00, com folga para diferença de relógio com o Google.
     do_grupo = sorted((m for m in mudancas if m.tipo == "cpa" and m.campanha_id == g.campanha_id
                        and m.grupo_id in ("", g.id)), key=lambda m: m.quando)
-    cortes = [m for m in do_grupo if m.grupo_id and m.antes and m.depois and zero - dt.timedelta(hours=1) <= m.quando < zero
+    cortes = [m for m in do_grupo if m.grupo_id and m.antes and m.depois and zero - dt.timedelta(minutes=65) <= m.quando < zero
               and (abs(m.depois / m.antes - (1 - CORTE_MADRUGADA)) <= 0.01
                    or (abs(m.depois - piso) < 0.001 and m.antes * (1 - CORTE_MADRUGADA) < piso < m.antes))]
     if not cortes:

@@ -77,10 +77,39 @@ def tetos() -> tuple[float, float]:
     return (float(os.environ.get("VERBA_MAX_CAMPANHA", 15000)), float(os.environ.get("VERBA_MAX_DIA", 150000)))
 
 
-def aplicar_tetos(planos: list[Path]) -> tuple[list[Path], list[str]]:
+ARQUIVO_TETOS = "tetos.json"
+TETO_CAMPANHA_LIMITE = 30000.0  # teto do dia nunca passa disto, mesmo pedido no tetos.json
+
+
+def teto_campanha_do_dia(pasta: Path, hoje: dt.date, padrao: float) -> tuple[float, list[str]]:
+    """Teto por campanha de HOJE. `config/orcamentos/tetos.json` pode subir o teto de um dia específico:
+    {"campanha_por_dia": {"2027-01-05": 18000}, "motivo": "..."}. Fica fora dos planos porque a assinatura
+    da prévia cobre o plano inteiro. Só sobe (nunca abaixo do padrão) e nunca passa de TETO_CAMPANHA_LIMITE;
+    valor fora disso é ignorado e vira problema (alerta), valendo o padrão."""
+    f = pasta / ARQUIVO_TETOS
+    if not f.is_file():
+        return padrao, []
+    try:
+        valor = (json.loads(f.read_text(encoding="utf-8")).get("campanha_por_dia") or {}).get(hoje.isoformat())
+    except (ValueError, OSError, AttributeError) as e:
+        return padrao, [f"{ARQUIVO_TETOS}: ilegível ({e}); vale o teto padrão de R$ {padrao:,.0f}"]
+    if valor is None:
+        return padrao, []
+    try:
+        valor = float(valor)
+    except (TypeError, ValueError):
+        return padrao, [f"{ARQUIVO_TETOS}: teto de {hoje} inválido ({valor!r}); vale o padrão"]
+    if not (padrao <= valor <= TETO_CAMPANHA_LIMITE):
+        return padrao, [f"{ARQUIVO_TETOS}: teto de {hoje} R$ {valor:,.0f} fora de R$ {padrao:,.0f}–"
+                        f"{TETO_CAMPANHA_LIMITE:,.0f}; vale o padrão"]
+    return valor, []
+
+
+def aplicar_tetos(planos: list[Path], max_camp: float | None = None) -> tuple[list[Path], list[str]]:
     """Barra o que passa dos tetos: um erro de digitação (7500 -> 75000) não chega às plataformas.
     Plano barrado não é aplicado e vira falha (alerta). Se a soma do dia estoura, NENHUM plano do dia roda."""
-    max_camp, max_dia = tetos()
+    padrao_camp, max_dia = tetos()
+    max_camp = padrao_camp if max_camp is None else max_camp
     ok, barrados, total = [], [], 0.0
     for p in planos:
         camps = json.loads(p.read_text(encoding="utf-8"))["campanhas"]
@@ -119,7 +148,9 @@ def aplicar_verba_do_dia(hoje: dt.date | None = None, baixar: bool = True, get=_
             fonte = "imagem"
         planos, problemas = planos_do_dia(pasta, hoje)
         falhas.extend(problemas)
-        planos, barrados = aplicar_tetos(planos)
+        max_camp, problemas_teto = teto_campanha_do_dia(pasta, hoje, tetos()[0])
+        falhas.extend(problemas_teto)
+        planos, barrados = aplicar_tetos(planos, max_camp)
         falhas.extend(barrados)
         for p in planos:
             try:

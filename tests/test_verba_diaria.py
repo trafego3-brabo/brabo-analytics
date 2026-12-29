@@ -129,3 +129,45 @@ def test_tetos_aceitam_os_planos_reais_de_hoje():
     """Os tetos padrão não podem barrar o que já roda: maior campanha ~7,8 mil, maior dia ~90 mil."""
     max_camp, max_dia = vd.tetos()
     assert max_camp >= 1.5 * 7800 and max_dia >= 1.5 * 90000
+
+
+# ── teto por campanha de um dia (config/orcamentos/tetos.json) ────────────────
+
+def _tetos(tmp_path, conteudo):
+    (tmp_path / vd.ARQUIVO_TETOS).write_text(json.dumps(conteudo) if not isinstance(conteudo, str) else conteudo,
+                                             encoding="utf-8")
+    return tmp_path
+
+
+def test_teto_do_dia_sobe_so_no_dia(tmp_path):
+    pasta = _tetos(tmp_path, {"campanha_por_dia": {HOJE.isoformat(): 18000}})
+    assert vd.teto_campanha_do_dia(pasta, HOJE, 15000) == (18000.0, [])
+    outro = HOJE + dt.timedelta(days=1)
+    assert vd.teto_campanha_do_dia(pasta, outro, 15000) == (15000, [])
+
+
+def test_teto_do_dia_fora_da_faixa_vale_o_padrao(tmp_path):
+    for valor in (10000, vd.TETO_CAMPANHA_LIMITE + 1, "abc"):
+        pasta = _tetos(tmp_path, {"campanha_por_dia": {HOJE.isoformat(): valor}})
+        teto, problemas = vd.teto_campanha_do_dia(pasta, HOJE, 15000)
+        assert teto == 15000 and len(problemas) == 1
+    pasta = _tetos(tmp_path, "{nao e json")
+    assert vd.teto_campanha_do_dia(pasta, HOJE, 15000)[0] == 15000
+
+
+def test_teto_do_dia_libera_plano_acima_do_padrao(tmp_path, monkeypatch):
+    pasta = _pasta(tmp_path, {"a.json": _plano_valor(17030.13)})
+    _tetos(pasta, {"campanha_por_dia": {HOJE.isoformat(): 18000}})
+    _com_imagem(monkeypatch, pasta)
+    chamados = []
+    res = vd.aplicar_verba_do_dia(hoje=HOJE, baixar=False, rodar=lambda c, **k: chamados.append(c) or
+                                  SimpleNamespace(returncode=0, stdout="", stderr=""))
+    assert len(chamados) == 1 and res["falhas"] == []
+
+
+def test_tetos_json_do_repositorio_e_valido():
+    f = vd.PASTA_IMAGEM / vd.ARQUIVO_TETOS
+    dados = json.loads(f.read_text(encoding="utf-8"))
+    for dia, valor in dados["campanha_por_dia"].items():
+        dt.date.fromisoformat(dia)
+        assert vd.tetos()[0] <= float(valor) <= vd.TETO_CAMPANHA_LIMITE

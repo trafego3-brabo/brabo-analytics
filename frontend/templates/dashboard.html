@@ -605,15 +605,59 @@
     </div>
     {% endif %}
 
+    {# ── Destaques de Criativos do TikTok (captacao_por_ad de read_tiktok; CPL só com 10+ leads, como no Meta) ── #}
+    {% set tk_ads = (tiktok.captacao_por_ad if tiktok else []) or [] %}
+    {% if tk_ads %}
+    {% set tk_com_leads = tk_ads | selectattr("leads", "ge", 10) | list %}
+    {% macro tk_item(c, linha) %}
+    {% set td = drive_thumbnails.get(c.ad_code) if drive_thumbnails else None %}
+    <div class="highlight-item hl-criativo">
+      {% if td %}
+      <img src="{{ td.thumb }}" alt="{{ c.ad_code }}" data-preview="{{ td.preview }}" data-title="{{ c.ad_code }}"
+           data-gasto="{{ c.gasto | brl }}" data-leads="{{ c.leads | num }}" data-cpl="{{ c.cpl | brl if c.leads > 0 else '' }}"
+           data-cpm="{{ c.cpm | brl }}" data-ctr="{{ '%.2f'|format(c.ctr) | replace('.', ',') }}"
+           data-hook="{{ '%.2f'|format(c.hook_rate) | replace('.', ',') if c.hook_rate }}"
+           data-hold="{{ '%.2f'|format(c.hold_rate) | replace('.', ',') if c.hold_rate }}"
+           class="thumb-criativo" onclick="openVideoModalFromEl(this)" onerror="this.style.display='none'">
+      {% else %}
+      <div class="thumb-criativo thumb-criativo-vazia"><i class="ti ti-photo-off" style="color:var(--bs-ink-subtle);font-size:14px"></i></div>
+      {% endif %}
+      <div style="flex:1;min-width:0">
+        <div class="highlight-row"><span class="criativo">{{ c.nome[:40] }}</span></div>
+        <small>{{ linha }}</small>
+      </div>
+    </div>
+    {% endmacro %}
+    <div class="section">
+      <div class="section-title" data-tag="Captação"><i class="ti ti-trophy"></i> Destaques de Criativos {{ plat_badge("TikTok") }}</div>
+    <div class="highlights">
+      <div class="highlight-box">
+        <h3>Top 5 Criativos por Leads</h3>
+        {% for c in tk_ads[:5] %}{{ tk_item(c, "Leads " ~ (c.leads | num) ~ " | CPL " ~ (c.cpl | brl) ~ " | Gasto " ~ (c.gasto | brl)) }}{% endfor %}
+      </div>
+      <div class="highlight-box">
+        <h3>Melhores CPL (Captação)</h3>
+        {% for c in (tk_com_leads | sort(attribute="cpl"))[:5] %}{{ tk_item(c, "Leads " ~ (c.leads | num) ~ " | CPL " ~ (c.cpl | brl) ~ " | CTR " ~ (c.ctr | pct(2))) }}{% else %}<div style="font-size:12px;color:var(--bs-ink-muted)">Nenhum criativo com 10 leads ainda.</div>{% endfor %}
+      </div>
+      <div class="highlight-box">
+        <h3>Piores CPL (atenção)</h3>
+        {% for c in (tk_com_leads | sort(attribute="cpl", reverse=true))[:5] %}{{ tk_item(c, "Leads " ~ (c.leads | num) ~ " | CPL " ~ (c.cpl | brl) ~ " | Gasto " ~ (c.gasto | brl)) }}{% else %}<div style="font-size:12px;color:var(--bs-ink-muted)">Nenhum criativo com 10 leads ainda.</div>{% endfor %}
+      </div>
+    </div>
+    </div>
+    {% endif %}
+
     {# ── Captação: Meta e YouTube lado a lado, só a linha da etapa ──────── #}
     {% set cap_m = meta.por_etapa.get("Captação") if meta and meta.por_etapa else None %}
     {% set cap_g = google.por_etapa.get("Captação") if google and google.por_etapa else None %}
-    {% if cap_m or cap_g %}
-    {{ distribuicao_etapa(cap_m, cap_g, "Captação", meta.total_gasto if meta else 0, google.total_custo if google else 0) }}
-    {# Retenção e engajamento (Meta): coleta de alcance/tempo/engajamento começou em 22/10/26. YouTube: curva de visualização. #}
+    {% set cap_t = tiktok.por_etapa.get("Captação") if tiktok and tiktok.por_etapa else None %}
+    {% if cap_m or cap_g or cap_t %}
+    {{ distribuicao_etapa(cap_m, cap_g, "Captação", meta.total_gasto if meta else 0, google.total_custo if google else 0, cap_t) }}
+    {# Retenção e engajamento (Meta): coleta de alcance/tempo/engajamento começou em 22/10/26. YouTube: curva de visualização. TikTok: hook/hold e curva por play. #}
     {% set ret_m = cap_m if cap_m and cap_m.alcance > 0 else None %}
     {% set ret_g = cap_g if cap_g and cap_g.visualizacoes > 0 else None %}
-    {% if ret_m or ret_g %}{{ retencao_etapa(ret_m, ret_g, "Captação") }}{% endif %}
+    {% set ret_t = cap_t if cap_t and cap_t.impressoes > 0 else None %}
+    {% if ret_m or ret_g or ret_t %}{{ retencao_etapa(ret_m, ret_g, "Captação", ret_t) }}{% endif %}
     {% endif %}
 
     {# ── Vendas detalhado ────────────────────────────────────────────────── #}

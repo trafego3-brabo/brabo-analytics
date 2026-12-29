@@ -220,6 +220,42 @@ class Google:
                                               "updateMask": "status"} for a in ads])
         return {"grupos": len(grupos), "anuncios": len(ads)}
 
+    def definir_cpa_grupos(self, conta: str, novos: dict[str, float], esperado: dict[str, float],
+                           validar: bool = False) -> None:
+        """CPA desejado de grupos de anúncios: {id: R$}. Só esse campo muda. `esperado` = valores que a conta mostrava
+        quando a decisão foi tomada: se algum mudou nesse meio tempo, para sem gravar. O lote é tudo ou nada.
+        Simula (validateOnly), grava uma vez, sem nova tentativa, e relê."""
+        ids = [str(int(i)) for i in novos]
+        if not ids:
+            return
+        if set(ids) != set(esperado):
+            raise ValueError("CPA desejado: `esperado` tem que cobrir os mesmos grupos")
+
+        def ler() -> dict[str, float]:
+            return {x["adGroup"]["id"]: int(x["adGroup"].get("effectiveTargetCpaMicros", 0)) / 1e6
+                    for x in self.buscar(conta, "SELECT ad_group.id, ad_group.effective_target_cpa_micros FROM ad_group "
+                                                f"WHERE ad_group.id IN ({', '.join(ids)})")}
+        antes = ler()
+        mudou = [i for i in ids if abs(antes.get(i, 0) - esperado[i]) > 0.001]
+        if mudou:
+            raise RuntimeError(f"CPA desejado mudou durante a leitura em {len(mudou)} grupo(s); nada foi gravado")
+        ops = [{"update": {"resourceName": f"customers/{conta}/adGroups/{i}",
+                           "targetCpaMicros": str(round(novos[i] * 100) * 10000)},
+                "updateMask": "target_cpa_micros"} for i in ids]
+        self.mutar(conta, "adGroups", ops, validar=True)
+        if validar:
+            return
+        erro = None
+        try:
+            self.mutar(conta, "adGroups", ops)
+        except Exception as e:  # noqa: BLE001 — queda de conexão pode ter gravado: quem decide é a releitura
+            erro = e
+        depois = ler()
+        errados = [i for i in ids if abs(depois.get(i, 0) - novos[i]) > 0.001]
+        if errados:
+            raise RuntimeError(f"CPA desejado não confirmado em {len(errados)} de {len(ids)} grupo(s): "
+                               f"{errados[:5]}. Conferir na conta. {erro or ''}")
+
     def _validar_verba(self, plano, alvo):
         # Vale também para VIDEO: o orçamento é recurso separado e aceita mutação (GADS-1, testado 09/12/26).
         c = self._campanha(plano["conta"], plano["id"])

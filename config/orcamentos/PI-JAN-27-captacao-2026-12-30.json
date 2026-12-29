@@ -158,7 +158,7 @@
       "id": "24661616567",
       "nome": "[GA][cadastro][captação][específico][principal][PI-JAN-27][28.12.26]",
       "valor": 8062.66,
-      "valor_atual": 18000.0,
+      "valor_atual": 18500.0,
       "status": "ENABLED",
       "orcamento_id": "customers/6482320788/campaignBudgets/16192491338"
     },
@@ -173,5 +173,5 @@
       "orcamento_id": "customers/6482320788/campaignBudgets/16192494710"
     }
   ],
-  "confirmacao_previa": "640283eb2f79aceb2f42d922c25bbb58046d8e712fa8685faf3c7cd3a6d2d6e0"
+  "confirmacao_previa": "0542321c59047d33b643d7b2e99085dd5d034b2ac0756834322ab605e06ef42d"
 }

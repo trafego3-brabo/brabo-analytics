@@ -1,4 +1,5 @@
 """etl/robo_cpa.py e Google.definir_cpa_grupos: regra CPA-4, travas e gravação (sem chamar o Google)."""
+import base64
 import datetime as dt
 import sys
 from pathlib import Path
@@ -15,12 +16,12 @@ from scripts.ads.google import Google  # noqa: E402
 CAMP = "[GA][cadastro][captação][quente][principal][PI-JAN-27][28.12.26]"
 HORA = {"manha": (8, 0), "meio_dia": (12, 0), "noite": (18, 30), "madrugada": (23, 0)}
 # campanha a CPA 10: caro = 15, barato = 7,5
-CARO, BARATO = dict(custo=300.0, conv=20), dict(custo=300.0, conv=40)
+CARO, BARATO = dict(custo=600.0, conv=40), dict(custo=600.0, conv=80)
 
 
 @pytest.fixture(autouse=True)
 def ambiente(monkeypatch):
-    for v in ("ROBO_CPA_DESLIGADO", "ROBO_CPA_MODO", "GOOGLE_CHAT_WEBHOOK_URL_ROBO_CPA"):
+    for v in ("ROBO_CPA_DESLIGADO", "ROBO_CPA_MODO", "GOOGLE_CHAT_WEBHOOK_URL_ROBO_CPA", "BRAIN_GITHUB_TOKEN"):
         monkeypatch.delenv(v, raising=False)
 
 
@@ -90,14 +91,23 @@ def test_ajuste_do_murilo_por_cima_do_corte_fica_de_manha():
 
 def test_travas_das_rodadas_de_comparacao():
     outro = g(1, **BARATO)
-    assert "15 conversões" in um("noite", [g(0, custo=300, conv=14), outro])[0].motivo
+    assert "30 conversões" in um("noite", [g(0, custo=600, conv=29), outro])[0].motivo
     assert "verba" in um("noite", [g(0, **CARO), outro], [rc.Mudanca(em(18), "x", "verba", "c1")])[0].motivo
-    assert um("noite", [g(0), g(1)])[0].acao == "manter"
+    assert um("noite", [g(0, conv=40), g(1, conv=40)])[0].acao == "manter"
     assert "piso e teto" in um("madrugada", [g(camp="[GA][cadastro][captação][BV-26]")])[0].motivo
 
 
-def test_janela_do_cpa_so_tem_hora_fechada():
-    assert rc.janela(em(19, 10)) == (em(0), em(19))
+def test_so_mexe_com_10_por_cento_de_diferenca():
+    grande = g(1, custo=100_000, conv=10_000)      # segura a campanha em CPA 10
+    for custo, acao in ((430, "manter"), (450, "baixar"), (370, "manter"), (350, "subir")):
+        assert um("noite", [g(0, custo=custo, conv=40), grande])[0].acao == acao
+
+
+def test_horas_que_contam_para_o_cpa():
+    """Comparação: 5 horas, sem a última fechada (conversão atrasada) e sem a madrugada."""
+    assert rc.janela("meio_dia", em(12)) == (em(6), em(11))
+    assert rc.janela("noite", em(18, 30)) == (em(12), em(17))
+    assert rc.janela("manha", em(8)) == (em(0), em(8))
 
 
 def corte(i=0, antes=6.0, depois=4.8, quando=None):
@@ -156,10 +166,10 @@ def test_corte_e_volta_nao_acumulam():
 
 
 def test_nao_sobe_grupo_do_pi_acima_de_9():
-    d, _ = um("noite", [g(0, custo=200, conv=20), g(1, custo=300, conv=20)])
+    d, _ = um("noite", [g(0, custo=400, conv=40), g(1, custo=600, conv=40)])
     assert d.acao == "manter" and "R$ 9,00" in d.motivo
     pes = CAMP.replace("PI-JAN-27", "PES-JAN-27")
-    assert um("noite", [g(0, alvo=12, custo=200, conv=20, camp=pes), g(1, custo=300, conv=20, camp=pes)])[0].acao == "subir"
+    assert um("noite", [g(0, alvo=12, custo=400, conv=40, camp=pes), g(1, custo=600, conv=40, camp=pes)])[0].acao == "subir"
 
 
 class GoogleFalso(Google):
@@ -177,7 +187,7 @@ class GoogleFalso(Google):
         if "metrics" in gaql:
             return [{"adGroup": {"id": i}, "campaign": camp, "segments": {"date": "2026-12-30", "hour": h},
                      "metrics": {"costMicros": str(c * 10**6), "conversions": n}}
-                    for i, h, c, n in (("10", 10, 300, 20), ("11", 10, 300, 40), ("10", 19, 999, 0))]
+                    for i, h, c, n in (("10", 15, 600, 40), ("11", 15, 600, 80), ("10", 18, 999, 0), ("10", 3, 999, 0))]
         return [{"campaign": camp, "adGroup": {"id": i, "name": "Grupo", "effectiveTargetCpaMicros": str(round(v * 1e6))}}
                 for i, v in self.alvos.items()]
 
@@ -256,3 +266,64 @@ def test_nao_gravou_vira_erro():
 def test_mensagem_longa_e_dividida():
     ps = rc.partes("\n".join("x" * 100 for _ in range(100)))
     assert len(ps) > 1 and all(len(p) <= rc.MAX_CHAT for p in ps)
+
+
+class Resposta:
+    def __init__(self, status, corpo=None):
+        self.status_code, self.corpo = status, corpo
+
+    def json(self):
+        return self.corpo
+
+
+class GitHubFalso:
+    """Um diário só. `puts` = o que cada gravação faz: status HTTP, "caiu" ou "gravou e caiu"."""
+    def __init__(self, texto="# Diário\n\núltima entrada ã\n", puts=(200,), get=200):
+        self.texto, self.puts, self.status, self.urls = texto, list(puts), get, []
+
+    def get(self, url, **_):
+        self.urls.append(url)
+        return Resposta(self.status, {"sha": "s", "content": base64.b64encode(self.texto.encode()).decode()})
+
+    def put(self, url, json, **_):
+        efeito = self.puts.pop(0)
+        assert json["sha"] == "s" and json["branch"] == "main"
+        if efeito in (200, "gravou e caiu"):
+            self.texto = base64.b64decode(json["content"]).decode()
+        if isinstance(efeito, str):
+            raise ConnectionError("segredo na mensagem")
+        return Resposta(efeito)
+
+
+def resultado():
+    ds, _ = rc.decidir("noite", [g(0, **CARO), g(1, **BARATO)], [], em(18, 30))
+    return rc.Resultado("noite", "6482320788", ds, aplicado=True)
+
+
+@pytest.mark.parametrize("puts", [(200,), (409, 409, 200), ("caiu", 200), ("gravou e caiu",)])
+def test_diario_acrescenta_no_fim_uma_vez(monkeypatch, puts):
+    monkeypatch.setenv("BRAIN_GITHUB_TOKEN", "t")
+    api = GitHubFalso(puts=puts)
+    assert rc.registrar_diario(resultado(), em(18, 30), api) == "Registrado no diário da captação."
+    assert api.texto.startswith("# Diário\n\núltima entrada ã\n\n### (30/12/26 18h30) ") and api.texto.count("### (") == 1
+    assert "R$ 6,00 → R$ 5,52" in api.texto and "R$ 6,00 → R$ 6,42" in api.texto and "12h às 17h" in api.texto
+    assert api.urls[0].endswith("performance/lancamentos/PI-JAN-27/diario/DIARIO_PI-JAN-27_2-CAPTACAO.md")
+
+
+@pytest.mark.parametrize("api", [GitHubFalso(get=401), GitHubFalso(puts=(403,)), GitHubFalso(puts=(409,) * 4),
+                                 GitHubFalso(texto=""), GitHubFalso(puts=("caiu",) * 4)])
+def test_diario_que_falha_avisa_no_chat_e_nao_derruba_a_rodada(monkeypatch, api):
+    monkeypatch.setenv("BRAIN_GITHUB_TOKEN", "t")
+    antes, frase = api.texto, rc.registrar_diario(resultado(), em(18, 30), api)
+    assert "registrar à mão" in frase and "segredo" not in frase and api.texto == antes
+
+
+def test_diario_so_recebe_rodada_que_gravou(monkeypatch):
+    chamadas, enviados = [], []
+    registrar = lambda res, agora: chamadas.append(res.rodada) or "Registrado no diário da captação."  # noqa: E731
+    rc.rodar("noite", em(18, 30), GoogleFalso(), enviados.append, aplicar=False, registrar=registrar)
+    assert chamadas == []
+    rc.rodar("noite", em(18, 30), GoogleFalso(), enviados.append, aplicar=True, registrar=registrar)
+    assert chamadas == ["noite"] and "Registrado no diário" in enviados[-1]
+    rc.rodar("noite", em(18, 30), GoogleFalso(), enviados.append, aplicar=True)     # sem token
+    assert "registrar à mão" in enviados[-1]
